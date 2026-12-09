@@ -1,7 +1,7 @@
 // Home — ParkBuddy companion, start park visit, today's nature experience,
 // optional serendipitous tips, recent discoveries.
 // Route: /home
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   MapPin,
@@ -14,15 +14,18 @@ import {
   Timer,
   Leaf,
   Gift,
+  Camera,
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { useVisitStore, liveVisitMs } from "@/store/useVisitStore";
 import { useResearchStore } from "@/store/useResearchStore";
+import { useTipStore, type TipRecord } from "@/store/useTipStore";
+import { useStepCounter } from "@/hooks/useStepCounter";
+import { savePhoto, getPhotoURL } from "@/services/photoStorage";
 import { getGrowthStage } from "@/lib/buddyGrowth";
-import { getDailyTip, getRandomTip, type NatureTip } from "@/lib/natureTips";
+import { getDailyTip, getRandomTip, tipAction, NATURE_TIPS, type NatureTip, type TipAction } from "@/lib/natureTips";
 import { formatDuration, todayStr } from "@/lib/visitUtils";
 import { locationService } from "@/services/serviceFactory";
-import { getPhotoURL } from "@/services/photoStorage";
 import { cn } from "@/lib/utils";
 
 /** localStorage key for in-progress daily tip (surprise task) */
@@ -177,6 +180,57 @@ function ParkSelectSheet({
 }
 
 // ---------------------------------------------------------------------------
+// Tip record card (submitted daily tip task, shown in the collection strip)
+// ---------------------------------------------------------------------------
+function TipRecordCard({ record }: { record: TipRecord }) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (record.photoBlobId) {
+      getPhotoURL(record.photoBlobId).then((u) => {
+        if (active && u) setUrl(u);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [record.photoBlobId]);
+
+  const tip = NATURE_TIPS.find((t) => t.id === record.tipId);
+  const d = new Date(record.ts);
+  const dateStr = `${d.getMonth() + 1}/${d.getDate()}`;
+
+  return (
+    <div className="w-24 flex-shrink-0 card !p-2">
+      {record.kind === "photo" ? (
+        <div className="w-20 h-20 rounded-xl overflow-hidden bg-cream-200 mb-1 mx-auto">
+          {url ? (
+            <img src={url} alt="自然发现" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <Leaf className="w-5 h-5 text-sage-300" />
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="w-20 h-20 rounded-xl bg-cream-200/60 flex flex-col items-center justify-center mb-1 mx-auto">
+          <span className="text-2xl">
+            {record.kind === "walk" ? "🚶" : (tip?.icon ?? "🌿")}
+          </span>
+          {record.kind === "walk" && (
+            <span className="text-[10px] text-sage-600 mt-0.5">{record.steps ?? 0} 步</span>
+          )}
+        </div>
+      )}
+      <p className="text-[10px] text-sage-500 truncate text-center">
+        {tip?.icon} {dateStr}
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Home page
 // ---------------------------------------------------------------------------
 export default function Home() {
@@ -211,6 +265,15 @@ export default function Home() {
     null
   );
   const [, setTick] = useState(0);
+
+  // ---- Tip task interaction state ----
+  const tipRecords = useTipStore((s) => s.records);
+  const addTipRecord = useTipStore((s) => s.addRecord);
+  const stepCounter = useStepCounter();
+  const [photoBlobId, setPhotoBlobId] = useState<string | null>(null);
+  const [photoURL, setPhotoURL] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const tipKind = tipAction(tip);
 
   const now = Date.now();
 
@@ -250,11 +313,19 @@ export default function Home() {
   };
 
   const handleAcceptTip = () => {
-    researchLog("tip_accepted", { tipId: tip.id, seasonal: tip.seasonMonths !== undefined });
+    researchLog("tip_accepted", {
+      tipId: tip.id,
+      seasonal: tip.seasonMonths !== undefined,
+      kind: tipKind,
+    });
+    stepCounter.reset();
+    setPhotoBlobId(null);
+    if (photoURL) URL.revokeObjectURL(photoURL);
+    setPhotoURL(null);
     try {
       localStorage.setItem(
         TIP_PROGRESS_KEY,
-        JSON.stringify({ tipId: tip.id, acceptedTs: Date.now() })
+        JSON.stringify({ tipId: tip.id, acceptedTs: Date.now(), steps: 0 })
       );
     } catch {
       // ignore
@@ -262,7 +333,37 @@ export default function Home() {
     setTipPhase("accepted");
   };
 
-  const handleCompleteTip = () => {
+  // Restore persisted step count when returning to an in-progress walk task
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TIP_PROGRESS_KEY) ?? "null");
+      if (saved && saved.tipId === tip.id && typeof saved.steps === "number") {
+        stepCounter.setSteps(saved.steps);
+      }
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist walk progress so it survives page switches
+  useEffect(() => {
+    if (tipPhase !== "accepted" || tipKind !== "walk") return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(TIP_PROGRESS_KEY) ?? "{}");
+      if (saved.tipId === tip.id) {
+        localStorage.setItem(
+          TIP_PROGRESS_KEY,
+          JSON.stringify({ ...saved, steps: stepCounter.steps })
+        );
+      }
+    } catch {
+      // ignore
+    }
+  }, [stepCounter.steps, tipPhase, tipKind, tip.id]);
+
+  /** Shared finish flow: surprise reward + record + research log */
+  const finishTip = (kind: TipAction, extra: { steps?: number; photoBlobId?: string }) => {
     // Little surprise reward: base growth points + a random small bonus
     const bonus = Math.random() < 0.4 ? 1 + Math.floor(Math.random() * 2) : 0;
     const total = 3 + bonus;
@@ -272,14 +373,39 @@ export default function Home() {
     }
     const line =
       BUDDY_CHEERS[Math.floor(Math.random() * BUDDY_CHEERS.length)];
-    researchLog("tip_completed", { tipId: tip.id, bonus, total });
+    addTipRecord({ tipId: tip.id, kind, ts: Date.now(), ...extra });
+    researchLog("tip_completed", {
+      tipId: tip.id,
+      kind,
+      bonus,
+      total,
+      steps: extra.steps,
+      hasPhoto: !!extra.photoBlobId,
+    });
     try {
       localStorage.removeItem(TIP_PROGRESS_KEY);
     } catch {
       // ignore
     }
+    stepCounter.stop();
     setTipPhase("done");
     setSurprise({ total, bonus, line });
+  };
+
+  const handleCompleteTip = () => finishTip("notice", {});
+  const handleSubmitWalk = () => finishTip("walk", { steps: stepCounter.steps });
+  const handleSubmitPhoto = () => {
+    if (photoBlobId) finishTip("photo", { photoBlobId });
+  };
+
+  const handlePhotoPick = async (file: File) => {
+    try {
+      const blobId = await savePhoto(file);
+      setPhotoBlobId(blobId);
+      setPhotoURL(URL.createObjectURL(file));
+    } catch {
+      // ignore storage failure
+    }
   };
 
   const handleSkipTip = () => {
@@ -289,6 +415,7 @@ export default function Home() {
     } catch {
       // ignore
     }
+    stepCounter.stop();
     setTipPhase("done");
   };
 
@@ -436,17 +563,124 @@ export default function Home() {
             <div className="flex items-start gap-3">
               <span className="text-2xl flex-shrink-0 animate-breathe">{tip.icon}</span>
               <div className="flex-1 min-w-0">
-                <p className="text-xs text-honey-500 mb-1">发现中 · 完成后有小小惊喜 🎁</p>
+                <p className="text-xs text-honey-500 mb-1">
+                  {tipKind === "walk" && "散步任务 · 完成后有小小惊喜 🎁"}
+                  {tipKind === "photo" && "拍照任务 · 完成后有小小惊喜 🎁"}
+                  {tipKind === "notice" && "发现中 · 完成后有小小惊喜 🎁"}
+                </p>
                 <p className="text-sm text-sage-700">{tip.text}</p>
               </div>
             </div>
-            <button
-              onClick={handleCompleteTip}
-              className="btn-primary !py-2.5 text-xs w-full mt-3"
-            >
-              <Gift className="w-3.5 h-3.5" />
-              我发现了！领取惊喜
-            </button>
+
+            {/* Walk task: real step counting */}
+            {tipKind === "walk" && (
+              <div className="text-center mt-3">
+                <p className="font-display text-4xl text-sage-800">
+                  {stepCounter.steps}
+                  <span className="text-sm text-sage-400 font-sans">
+                    {" "}/ {tip.targetSteps ?? 200} 步
+                  </span>
+                </p>
+                <div className="h-2 rounded-full bg-white/60 overflow-hidden mt-2 max-w-[220px] mx-auto">
+                  <div
+                    className="h-full rounded-full bg-honey-400 transition-all"
+                    style={{
+                      width: `${Math.min(100, (stepCounter.steps / (tip.targetSteps ?? 200)) * 100)}%`,
+                    }}
+                  />
+                </div>
+                {stepCounter.counting ? (
+                  <p className="text-[11px] text-sage-500 mt-2 flex items-center justify-center gap-1">
+                    <Footprints className="w-3.5 h-3.5" />
+                    正在记录步数…把手机带在身上，自由去散步
+                  </p>
+                ) : (
+                  <button
+                    onClick={() => stepCounter.start()}
+                    className="btn-primary !py-2 text-xs w-full mt-3"
+                  >
+                    <Footprints className="w-3.5 h-3.5" />
+                    {stepCounter.motionAvailable === false ? "再试一次计步" : "开始记录步数"}
+                  </button>
+                )}
+                {stepCounter.motionAvailable === false && (
+                  <p className="text-[10px] text-honey-500 mt-2">
+                    当前设备不支持自动计步，可以直接标记完成
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Photo task: camera capture */}
+            {tipKind === "photo" && (
+              <div className="mt-3">
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handlePhotoPick(file);
+                    e.target.value = "";
+                  }}
+                />
+                {photoURL && (
+                  <img
+                    src={photoURL}
+                    alt="自然发现"
+                    className="w-28 h-28 rounded-2xl object-cover mx-auto mt-1 shadow-card"
+                  />
+                )}
+                <button
+                  onClick={() => photoInputRef.current?.click()}
+                  className="btn-secondary !py-2 text-xs w-full mt-3"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  {photoURL ? "重拍一张" : "拍一张照片"}
+                </button>
+              </div>
+            )}
+
+            {/* Submit / fallback buttons */}
+            {tipKind === "walk" ? (
+              stepCounter.motionAvailable === false ? (
+                <button
+                  onClick={handleCompleteTip}
+                  className="btn-primary !py-2.5 text-xs w-full mt-3"
+                >
+                  <Gift className="w-3.5 h-3.5" />
+                  标记完成，领取惊喜
+                </button>
+              ) : (
+                <button
+                  onClick={handleSubmitWalk}
+                  disabled={stepCounter.steps < (tip.targetSteps ?? 200)}
+                  className="btn-primary !py-2.5 text-xs w-full mt-3 disabled:opacity-50"
+                >
+                  <Gift className="w-3.5 h-3.5" />
+                  提交步数，领取惊喜
+                </button>
+              )
+            ) : tipKind === "photo" ? (
+              <button
+                onClick={handleSubmitPhoto}
+                disabled={!photoBlobId}
+                className="btn-primary !py-2.5 text-xs w-full mt-3 disabled:opacity-50"
+              >
+                <Gift className="w-3.5 h-3.5" />
+                提交照片，领取惊喜
+              </button>
+            ) : (
+              <button
+                onClick={handleCompleteTip}
+                className="btn-primary !py-2.5 text-xs w-full mt-3"
+              >
+                <Gift className="w-3.5 h-3.5" />
+                我发现了！领取惊喜
+              </button>
+            )}
             <button
               onClick={handleSkipTip}
               className="btn-ghost !py-1 text-[11px] w-full text-sage-400 mt-1"
@@ -458,10 +692,34 @@ export default function Home() {
 
         {tipPhase === "done" && (
           <p className="text-xs text-sage-400 text-center py-2">
-            🌿 今天的小发现已记录，慢慢散步就好
+            🌿 今天的小发现已收进收藏，慢慢散步就好
           </p>
         )}
       </section>
+
+      {/* Tip collection strip */}
+      {tipRecords.length > 0 && (
+        <section>
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="font-serif text-lg text-sage-700">自然小收藏</h2>
+            <button
+              onClick={() => navigate("/collection")}
+              className="text-xs text-sage-400 flex items-center"
+            >
+              全部收藏
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            {[...tipRecords]
+              .sort((a, b) => b.ts - a.ts)
+              .slice(0, 6)
+              .map((r) => (
+                <TipRecordCard key={r.id} record={r} />
+              ))}
+          </div>
+        </section>
+      )}
 
       {/* Surprise reward modal */}
       {surprise && (

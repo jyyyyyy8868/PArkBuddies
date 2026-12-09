@@ -1,19 +1,74 @@
-// Collection — plant encyclopedia (discovered vs undiscovered) + collectibles.
+// Collection — plant encyclopedia (discovered vs undiscovered) + collectibles
+// + submitted nature tip tasks ("小收藏").
 // Route: /collection
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Lock, Leaf, Home, ChevronRight } from "lucide-react";
+import { Lock, Leaf, Home, ChevronRight, Footprints } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
+import { useTipStore, type TipRecord } from "@/store/useTipStore";
+import { getPhotoURL } from "@/services/photoStorage";
+import { NATURE_TIPS } from "@/lib/natureTips";
 import SvgDisplay from "@/components/SvgDisplay";
 import { getItemProperty, rarityColor } from "@/data/itemProperties";
 import { cn } from "@/lib/utils";
 
-type CollectionTab = "plants" | "items";
+type CollectionTab = "plants" | "items" | "tips";
 
 const TABS: { value: CollectionTab; label: string }[] = [
   { value: "plants", label: "植物图鉴" },
   { value: "items", label: "自然收藏品" },
+  { value: "tips", label: "小发现收藏" },
 ];
+
+/** Thumbnail for a photo tip record (loads blob from IndexedDB) */
+function TipPhotoThumb({ blobId }: { blobId: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    getPhotoURL(blobId).then((u) => {
+      if (active && u) setUrl(u);
+    });
+    return () => {
+      active = false;
+    };
+  }, [blobId]);
+  if (!url) {
+    return (
+      <div className="w-full h-full flex items-center justify-center">
+        <Leaf className="w-6 h-6 text-sage-300" />
+      </div>
+    );
+  }
+  return <img src={url} alt="自然发现" className="w-full h-full object-cover" />;
+}
+
+/** One submitted tip task record */
+function TipRecordTile({ record }: { record: TipRecord }) {
+  const tip = NATURE_TIPS.find((t) => t.id === record.tipId);
+  const d = new Date(record.ts);
+  const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")}`;
+  const kindLabel =
+    record.kind === "walk" ? "散步" : record.kind === "photo" ? "拍照" : "观察";
+  return (
+    <div className="card !p-2 flex flex-col items-center">
+      <div className="w-full aspect-square rounded-xl overflow-hidden bg-cream-200/60 flex items-center justify-center mb-1">
+        {record.kind === "photo" && record.photoBlobId ? (
+          <TipPhotoThumb blobId={record.photoBlobId} />
+        ) : (
+          <span className="text-3xl">{record.kind === "walk" ? "🚶" : (tip?.icon ?? "🌿")}</span>
+        )}
+      </div>
+      <p className="text-[11px] text-sage-700 truncate w-full text-center font-medium">
+        {record.kind === "walk" ? `${record.steps ?? 0} 步` : kindLabel}
+      </p>
+      <p className="text-[10px] text-sage-400 truncate w-full text-center">
+        {tip?.icon} {dateStr}
+      </p>
+    </div>
+  );
+}
 
 export default function Collection() {
   const navigate = useNavigate();
@@ -21,6 +76,7 @@ export default function Collection() {
   const discoveries = useAppStore((s) => s.discoveries);
   const gardenItems = useAppStore((s) => s.gardenItems);
   const foodInventory = useAppStore((s) => s.foodInventory);
+  const tipRecords = useTipStore((s) => s.records);
 
   const [tab, setTab] = useState<CollectionTab>("plants");
   const [filterParkId, setFilterParkId] = useState<string>("all");
@@ -153,7 +209,7 @@ export default function Collection() {
             })}
           </div>
         </>
-      ) : (
+      ) : tab === "items" ? (
         <>
           {/* Plant rewards (rarity-based collectibles) */}
           <section className="mb-5">
@@ -238,6 +294,36 @@ export default function Collection() {
             </div>
             <ChevronRight className="w-4 h-4 text-sage-300 flex-shrink-0" />
           </button>
+        </>
+      ) : (
+        <>
+          {/* Submitted daily tip tasks */}
+          <section>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="font-serif text-lg text-sage-700">自然小发现收藏</h2>
+              <span className="text-xs text-sage-400">{tipRecords.length} 条</span>
+            </div>
+            <p className="text-xs text-sage-400 mb-3">
+              完成首页「今日自然体验」的小任务后，散步步数、照片和观察都会收藏在这里
+            </p>
+            {tipRecords.length === 0 ? (
+              <div className="card text-center py-8">
+                <Footprints className="w-8 h-8 text-sage-300 mx-auto mb-2" />
+                <p className="text-sm text-sage-500">还没有小发现收藏</p>
+                <p className="text-xs text-sage-400 mt-1">
+                  去首页接受今日的自然小任务试试吧（完全可选）
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-2.5">
+                {[...tipRecords]
+                  .sort((a, b) => b.ts - a.ts)
+                  .map((r) => (
+                    <TipRecordTile key={r.id} record={r} />
+                  ))}
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>
