@@ -1,0 +1,60 @@
+// Serendipitous nature tips — lightweight, optional prompts that invite users
+// to notice nature around them during an ordinary park visit.
+// All tips are skippable; nothing pushes notifications.
+
+export interface NatureTip {
+  id: string;
+  icon: string;
+  text: string;
+  /** Only shown in these months (1-12); undefined means year-round */
+  seasonMonths?: number[];
+}
+
+export const NATURE_TIPS: NatureTip[] = [
+  { id: "leaf-shapes", icon: "🍃", text: "观察一下附近：你能找到几种不同形状的叶子？" },
+  { id: "bark-texture", icon: "🌳", text: "凑近看看树皮——它是粗糙的、光滑的，还是一块块裂开的？" },
+  { id: "color-hunt", icon: "🎨", text: "找一个今天还没注意过的颜色，它藏在哪里？" },
+  { id: "sounds", icon: "👂", text: "闭上眼睛听 10 秒钟，你能分辨几种自然的声音？" },
+  { id: "flower-find", icon: "🌸", text: "附近有正在开放的花吗？看看它有几片花瓣。" },
+  { id: "greens", icon: "💚", text: "数一数眼前能找到几种不同的绿色。" },
+  { id: "canopy", icon: "☁️", text: "抬头看看树冠，叶子和天空拼出了什么图案？" },
+  { id: "fallen-leaf", icon: "🍂", text: "捡一片落叶，看看它叶脉的走向。" },
+  { id: "tiny-creatures", icon: "🐦", text: "留意一下身边——有没有小鸟或小虫正在忙自己的事？" },
+  { id: "light-shadow", icon: "🌤️", text: "找一处树叶投下的光影，感受一下风。" },
+  { id: "smell", icon: "🌾", text: "深吸一口气——这里的空气和街上有什么不一样？" },
+  { id: "grass-path", icon: "🛤️", text: "低头看看脚下：小草、石板、还是松针？换个路线走走看。" },
+  // Seasonal tips
+  { id: "spring-buds", icon: "🌱", text: "春天来了，找一找刚冒出来的新芽。", seasonMonths: [3, 4, 5] },
+  { id: "summer-cicada", icon: "🦗", text: "夏天听一听蝉鸣，它们在树上唱什么呢？", seasonMonths: [6, 7, 8] },
+  { id: "autumn-seeds", icon: "🌰", text: "秋天找一找果实和种子，猜猜它们会飘去哪里。", seasonMonths: [9, 10, 11] },
+  { id: "winter-evergreen", icon: "🌲", text: "冬天哪些树还是绿的？找一棵常绿树观察一下。", seasonMonths: [12, 1, 2] },
+  { id: "winter-tracks", icon: "❄️", text: "看看泥土或草地上，有没有谁留下的足迹？", seasonMonths: [12, 1, 2] },
+  { id: "spring-blossom", icon: "🌺", text: "春天是花的季节，找一种今天刚开的花。", seasonMonths: [3, 4, 5] },
+];
+
+function currentMonth(): number {
+  return new Date().getMonth() + 1;
+}
+
+/** Tips available in the given month (year-round + in-season) */
+export function availableTips(month = currentMonth()): NatureTip[] {
+  return NATURE_TIPS.filter((t) => !t.seasonMonths || t.seasonMonths.includes(month));
+}
+
+/** Deterministic daily tip — same tip for everyone on the same day, changes naturally each day */
+export function getDailyTip(date = new Date()): NatureTip {
+  const pool = availableTips(date.getMonth() + 1);
+  const key = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return pool[hash % pool.length];
+}
+
+/** Random tip different from the given one (e.g. "换一个") */
+export function getRandomTip(excludeId?: string, month = currentMonth()): NatureTip {
+  const pool = availableTips(month).filter((t) => t.id !== excludeId);
+  const fallback = availableTips(month);
+  return pool[Math.floor(Math.random() * pool.length)] ?? fallback[0];
+}

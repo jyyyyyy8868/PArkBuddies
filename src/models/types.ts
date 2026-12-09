@@ -273,7 +273,13 @@ export interface LocationResult {
   isDemo: boolean;
 }
 
-/** Park visit session (auto-recorded dwell time via geofence detection) */
+/** Mood tag recorded for a visit */
+export type MoodType = "relaxed" | "happy" | "curious" | "tired" | "refreshed";
+
+/** How a visit session ended */
+export type VisitEndReason = "manual" | "geofence" | "stale" | "midnight";
+
+/** Park visit session (recorded dwell time, manual or via geofence detection) */
 export interface ParkVisitSession {
   /** Record ID */
   id: string;
@@ -285,22 +291,47 @@ export interface ParkVisitSession {
   startTs: number;
   /** Exit timestamp */
   endTs: number;
-  /** Dwell duration in seconds */
+  /** Dwell duration in seconds (excludes paused time) */
   durationSeconds: number;
   /** Whether it is a demo mode record */
   isDemo: boolean;
+  /** Mood recorded for this visit (optional, may be added later on summary page) */
+  mood?: MoodType;
+  /** Photo blob IDs (IndexedDB) attached to this visit */
+  photoBlobIds?: string[];
+  /** Number of plants discovered during this visit */
+  discoveredCount?: number;
+  /** ParkBuddy growth points gained from this visit */
+  growthGained?: number;
+  /** How this visit ended */
+  endReason?: VisitEndReason;
+  /** Whether the visit was started manually (not via geofence) */
+  manual?: boolean;
 }
 
-/** In-progress visit state (parkId null means not in any park) */
-export interface CurrentVisit {
+/** In-progress visit state (null means no visit running) */
+export interface ActiveVisit {
   parkId: string;
-  /** Session date (YYYY-MM-DD), a new session starts when the date changes */
+  /** Visit date (YYYY-MM-DD), a new session starts when the date changes */
   date: string;
-  /** Entry timestamp */
+  /** Visit start timestamp (wall clock, unaffected by pauses) */
   startTs: number;
   /** Last heartbeat timestamp */
   lastTickTs: number;
+  /** Duration accumulated before the current running segment (ms) */
+  accumulatedMs: number;
+  /** Start timestamp of the current running segment */
+  segStartTs: number;
+  /** Whether the visit is paused */
+  paused: boolean;
+  /** Whether the current location is demo */
   isDemo: boolean;
+  /** Whether started manually (geofence won't auto-end it) */
+  manual: boolean;
+  /** Mood recorded during the visit */
+  mood?: MoodType;
+  /** Photo blob IDs attached during the visit */
+  photoBlobIds: string[];
 }
 
 /** Map adapter config */

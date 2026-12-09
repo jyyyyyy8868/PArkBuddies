@@ -1,13 +1,14 @@
-// Bottom navigation bar
+// Bottom navigation bar — 5 entries
 import { NavLink } from "react-router-dom";
-import { Compass, Heart, BookOpen, User } from "lucide-react";
+import { Home, Compass, BookOpen, NotebookPen, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { to: "/explore", label: "Explore", icon: Compass },
-  { to: "/garden", label: "My Buddies", icon: Heart },
-  { to: "/records", label: "Records", icon: BookOpen },
-  { to: "/profile", label: "Me", icon: User },
+  { to: "/home", label: "首页", icon: Home },
+  { to: "/explore", label: "探索", icon: Compass },
+  { to: "/collection", label: "收藏", icon: BookOpen },
+  { to: "/journal", label: "日记", icon: NotebookPen },
+  { to: "/profile", label: "我的", icon: User },
 ];
 
 export default function BottomNav() {

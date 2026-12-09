@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
+import { useResearchStore } from "@/store/useResearchStore";
 import { useCamera } from "@/hooks/useCamera";
 import { plantIdentificationService } from "@/services/serviceFactory";
 import { demoIdentifySuccess } from "@/services/demoPlantIdentificationService";
@@ -36,6 +37,7 @@ export default function PhotoVerify() {
   const userLocation = useAppStore((s) => s.userLocation);
   const isPlantDiscovered = useAppStore((s) => s.isPlantDiscovered);
   const recordDiscovery = useAppStore((s) => s.recordDiscovery);
+  const researchLog = useResearchStore((s) => s.log);
 
   const camera = useCamera();
 
@@ -109,6 +111,7 @@ export default function PhotoVerify() {
     if (!photoBlob) return;
     setVerifyStatus("submitting");
     setError(null);
+    researchLog("identify", { parkId, plantId, mode: "real" });
     try {
       const blobId = await savePhoto(photoBlob);
       const result = await plantIdentificationService.identify(
@@ -127,6 +130,7 @@ export default function PhotoVerify() {
     if (!photoBlob) return;
     setVerifyStatus("submitting");
     setError(null);
+    researchLog("identify", { parkId, plantId, mode: "demo" });
     try {
       const blobId = await savePhoto(photoBlob);
       const result = await demoIdentifySuccess(photoBlob, parkId, plantId);

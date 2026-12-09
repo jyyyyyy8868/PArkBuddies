@@ -1,11 +1,12 @@
-// Park visit tracking store (Zustand)
-// Records the user's dwell time in each park: when a periodic heartbeat detects that
-// the user is inside a park geofence, the visit session accumulates duration;
-// when the user leaves the park / crosses midnight / the app is closed, the session
-// is finalized into a ParkVisitSession and persisted to localStorage.
+// Park visit store (Zustand)
+// Unified visit model: a visit can be started manually (Home page "开始公园访问")
+// or automatically when the geofence heartbeat detects the user inside a park.
+// Duration excludes paused segments. Sessions are persisted to localStorage.
 
 import { create } from "zustand";
-import type { CurrentVisit, ParkVisitSession } from "../models/types";
+import type { ActiveVisit, MoodType, ParkVisitSession } from "../models/types";
+import { useAppStore } from "./useAppStore";
+import { useResearchStore } from "./useResearchStore";
 
 const STORAGE_KEY = "park-buddies-visits";
 
@@ -13,31 +14,33 @@ const STORAGE_KEY = "park-buddies-visits";
 export const VISIT_TICK_INTERVAL = 15000;
 
 /**
- * If the in-progress visit state hasn't been updated for longer than this,
- * treat the app as previously closed and finalize the session using lastTickTs
- * (duration won't keep accumulating while the page is closed)
+ * If the active visit hasn't been heartbeaten for longer than this, treat the
+ * app as previously closed and finalize the session using lastTickTs.
  */
-const STALE_CURRENT_VISIT_MS = 30 * 60 * 1000;
+const STALE_ACTIVE_MS = 30 * 60 * 1000;
+
+/** Auto-end after this many consecutive outside-geofence ticks (2 ticks = ~30s buffer) */
+const OUTSIDE_TICKS_TO_END = 2;
 
 /** Sessions shorter than this (seconds) are not recorded (accidental geofence touches) */
 const MIN_SESSION_SECONDS = 10;
 
 interface VisitPersistState {
   visits: ParkVisitSession[];
-  current: CurrentVisit | null;
+  active: ActiveVisit | null;
 }
 
 function loadState(): VisitPersistState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { visits: [], current: null };
+    if (!raw) return { visits: [], active: null };
     const parsed = JSON.parse(raw);
     return {
       visits: Array.isArray(parsed.visits) ? parsed.visits : [],
-      current: parsed.current ?? null,
+      active: parsed.active ?? null,
     };
   } catch {
-    return { visits: [], current: null };
+    return { visits: [], active: null };
   }
 }
 
@@ -61,92 +64,311 @@ function generateVisitId(): string {
   return `visit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** Finalize an in-progress visit into a session (null if duration is too short) */
-function closeSession(current: CurrentVisit, endTs: number): ParkVisitSession | null {
-  const durationSeconds = Math.max(0, Math.round((endTs - current.startTs) / 1000));
-  if (durationSeconds < MIN_SESSION_SECONDS) return null;
-  return {
-    id: generateVisitId(),
-    parkId: current.parkId,
-    date: current.date,
-    startTs: current.startTs,
-    endTs,
-    durationSeconds,
-    isDemo: current.isDemo,
-  };
+/** Live duration (ms) of the active visit, excluding paused time */
+export function liveVisitMs(active: ActiveVisit, now: number): number {
+  return active.accumulatedMs + (active.paused ? 0 : Math.max(0, now - active.segStartTs));
 }
+
+/** Count consecutive outside ticks (non-persisted, resets on reload) */
+let outsideTicks = 0;
 
 interface VisitState {
   /** Finalized visit sessions */
   visits: ParkVisitSession[];
-  /** In-progress visit (null means not in any park) */
-  current: CurrentVisit | null;
+  /** In-progress visit (null means no visit running) */
+  active: ActiveVisit | null;
 
   /**
-   * Heartbeat tick, called periodically by ParkVisitTracker
-   * @param parkId The park the user is currently in, null if not inside any park
-   * @param isDemo Whether the current location is a demo location
+   * Geofence heartbeat, called periodically by ParkVisitTracker.
+   * @param parkId Park the user is currently inside, null if outside all parks
+   * @param isDemo Whether the current location is demo
    */
   tick: (parkId: string | null, isDemo: boolean) => void;
+
+  /** Start a visit manually (doesn't depend on geofence) */
+  startVisit: (parkId: string) => void;
+  pauseVisit: () => void;
+  resumeVisit: () => void;
+  /** Finalize the active visit; returns the session ID (or null if too short) */
+  endVisit: () => string | null;
+  /** Record mood on the active visit */
+  addMood: (mood: MoodType) => void;
+  /** Attach a photo (blob ID) to the active visit */
+  addVisitPhoto: (blobId: string) => void;
+
+  /** Add mood to a finalized session (visit summary page) */
+  addSessionMood: (sessionId: string, mood: MoodType) => void;
+  /** Attach a photo to a finalized session (visit summary page) */
+  addSessionPhoto: (sessionId: string, blobId: string) => void;
+
   /** Clear all visit data (used by deleteAllData) */
   clearVisits: () => void;
 }
 
+/** Finalize an active visit into a session (null if duration is too short) */
+function buildSession(
+  active: ActiveVisit,
+  now: number,
+  endReason: ParkVisitSession["endReason"]
+): ParkVisitSession | null {
+  const durationSeconds = Math.max(0, Math.round(liveVisitMs(active, now) / 1000));
+  if (durationSeconds < MIN_SESSION_SECONDS) return null;
+
+  // Discoveries made during this visit window (same park, after start)
+  const app = useAppStore.getState();
+  const discoveredCount = app.discoveries.filter(
+    (d) => d.parkId === active.parkId && d.discoveredAt >= active.startTs && d.discoveredAt <= now
+  ).length;
+
+  // Growth points: time (1 per 5 min, max 12) + mood + photos + discoveries + first-ever park visit
+  let growth = Math.min(12, Math.floor(durationSeconds / 300));
+  if (active.mood) growth += 2;
+  growth += (active.photoBlobIds?.length ?? 0) * 3;
+  growth += discoveredCount * 5;
+  if (isFirstEverParkVisit(active.parkId)) growth += 10;
+
+  // Track ParkBuddy growth
+  if (growth > 0) {
+    useAppStore.getState().addGrowth(active.parkId, growth);
+  }
+
+  return {
+    id: generateVisitId(),
+    parkId: active.parkId,
+    date: active.date,
+    startTs: active.startTs,
+    endTs: now,
+    durationSeconds,
+    isDemo: active.isDemo,
+    mood: active.mood,
+    photoBlobIds: active.photoBlobIds?.length ? [...active.photoBlobIds] : undefined,
+    discoveredCount,
+    growthGained: growth,
+    endReason,
+    manual: active.manual,
+  };
+}
+
+/** Whether this is the user's first ever session at this park */
+function isFirstEverParkVisit(parkId: string): boolean {
+  const { visits } = useVisitStore.getState();
+  return !visits.some((v) => v.parkId === parkId);
+}
+
 export const useVisitStore = create<VisitState>((set, get) => ({
   visits: [],
-  current: null,
+  active: null,
 
   tick: (parkId, isDemo) => {
     const state = get();
     const now = Date.now();
     let visits = state.visits;
-    let current: CurrentVisit | null = state.current;
+    let active: ActiveVisit | null = state.active;
+    let changed = false;
 
-    // Leftover state: in-progress visit too old, the app was closed earlier — finalize by lastTickTs
-    if (current && now - current.lastTickTs > STALE_CURRENT_VISIT_MS) {
-      const session = closeSession(current, current.lastTickTs);
+    const finalize = (endTs: number, endReason: ParkVisitSession["endReason"]) => {
+      if (!active) return;
+      const endedParkId = active.parkId;
+      const session = buildSession(active, endTs, endReason);
       if (session) visits = [...visits, session];
-      current = null;
+      active = null;
+      outsideTicks = 0;
+      changed = true;
+      useResearchStore.getState().log("visit_end", {
+        parkId: endedParkId,
+        endReason,
+      });
+    };
+
+    // Stale leftover: app was closed earlier — finalize using lastTickTs
+    if (active && !active.paused && now - active.lastTickTs > STALE_ACTIVE_MS) {
+      finalize(active.lastTickTs, "stale");
     }
 
-    const today = toDateStr(now);
-
-    // Crossed midnight: finalize the previous day's session
-    if (current && current.date !== today) {
-      const midnight = new Date(now);
-      midnight.setHours(0, 0, 0, 0);
-      const session = closeSession(current, midnight.getTime());
-      if (session) visits = [...visits, session];
-      current = null;
+    if (active) {
+      const today = toDateStr(now);
+      // Crossed midnight: finalize the previous day's session
+      if (active.date !== today) {
+        const midnight = new Date(now);
+        midnight.setHours(0, 0, 0, 0);
+        const session = buildSession(active, midnight.getTime(), "midnight");
+        if (session) visits = [...visits, session];
+        // Continue as a new visit today if still in the park
+        active = {
+          ...active,
+          date: today,
+          startTs: midnight.getTime(),
+          lastTickTs: now,
+          segStartTs: active.paused ? active.segStartTs : midnight.getTime(),
+          accumulatedMs: 0,
+        };
+        changed = true;
+      }
     }
 
-    // Left original park (or moved to another park): finalize current session
-    if (current && current.parkId !== parkId) {
-      const session = closeSession(current, now);
-      if (session) visits = [...visits, session];
-      current = null;
+    // Geofence auto start/end (manual visits are never auto-ended)
+    if (active && !active.manual && !active.paused) {
+      if (parkId && parkId === active.parkId) {
+        outsideTicks = 0;
+      } else {
+        outsideTicks += 1;
+        if (outsideTicks >= OUTSIDE_TICKS_TO_END) {
+          finalize(now, "geofence");
+        }
+      }
     }
 
-    if (!current && parkId) {
-      // Entered a park: start a new session
-      current = { parkId, date: today, startTs: now, lastTickTs: now, isDemo };
-    } else if (current) {
-      // Still in the park: refresh heartbeat
-      current = { ...current, lastTickTs: now, isDemo };
+    // Auto start when entering a park with no active visit
+    if (!active && parkId) {
+      active = {
+        parkId,
+        date: toDateStr(now),
+        startTs: now,
+        lastTickTs: now,
+        accumulatedMs: 0,
+        segStartTs: now,
+        paused: false,
+        isDemo,
+        manual: false,
+        photoBlobIds: [],
+      };
+      outsideTicks = 0;
+      changed = true;
+      useResearchStore.getState().log("visit_start", { parkId, auto: true });
+    } else if (active) {
+      // Refresh heartbeat
+      active = { ...active, lastTickTs: now };
+      changed = true;
     }
 
-    if (!current && visits === state.visits) return;
+    if (!changed && visits === state.visits) return;
 
-    set({ visits, current });
-    saveState({ visits, current });
+    set({ visits, active });
+    saveState({ visits, active });
+  },
+
+  startVisit: (parkId) => {
+    const state = get();
+    if (state.active) return;
+    const now = Date.now();
+    const active: ActiveVisit = {
+      parkId,
+      date: toDateStr(now),
+      startTs: now,
+      lastTickTs: now,
+      accumulatedMs: 0,
+      segStartTs: now,
+      paused: false,
+      isDemo: useAppStore.getState().userLocation?.isDemo ?? false,
+      manual: true,
+      photoBlobIds: [],
+    };
+    set({ active });
+    saveState({ visits: state.visits, active });
+    useResearchStore.getState().log("visit_start", { parkId, manual: true });
+  },
+
+  pauseVisit: () => {
+    const state = get();
+    const active = state.active;
+    if (!active || active.paused) return;
+    const now = Date.now();
+    const pausedActive: ActiveVisit = {
+      ...active,
+      paused: true,
+      accumulatedMs: liveVisitMs(active, now),
+      lastTickTs: now,
+    };
+    set({ active: pausedActive });
+    saveState({ visits: state.visits, active: pausedActive });
+    useResearchStore.getState().log("visit_pause", { parkId: active.parkId });
+  },
+
+  resumeVisit: () => {
+    const state = get();
+    const active = state.active;
+    if (!active || !active.paused) return;
+    const now = Date.now();
+    const resumedActive: ActiveVisit = {
+      ...active,
+      paused: false,
+      segStartTs: now,
+      lastTickTs: now,
+    };
+    set({ active: resumedActive });
+    saveState({ visits: state.visits, active: resumedActive });
+    useResearchStore.getState().log("visit_resume", { parkId: active.parkId });
+  },
+
+  endVisit: () => {
+    const state = get();
+    const active = state.active;
+    if (!active) return null;
+    const now = Date.now();
+    const session = buildSession(active, now, "manual");
+    set({ visits: session ? [...state.visits, session] : state.visits, active: null });
+    saveState({ visits: session ? [...state.visits, session] : state.visits, active: null });
+    useResearchStore.getState().log("visit_end", { parkId: active.parkId, endReason: "manual" });
+    return session?.id ?? null;
+  },
+
+  addMood: (mood) => {
+    const state = get();
+    if (!state.active) return;
+    const active = { ...state.active, mood };
+    set({ active });
+    saveState({ visits: state.visits, active });
+    useResearchStore.getState().log("mood_added", { parkId: active.parkId, mood });
+  },
+
+  addVisitPhoto: (blobId) => {
+    const state = get();
+    if (!state.active) return;
+    const active = { ...state.active, photoBlobIds: [...state.active.photoBlobIds, blobId] };
+    set({ active });
+    saveState({ visits: state.visits, active });
+    useResearchStore.getState().log("visit_photo", { parkId: active.parkId, blobId });
+  },
+
+  addSessionMood: (sessionId, mood) => {
+    const state = get();
+    const session = state.visits.find((v) => v.id === sessionId);
+    // First-time mood on a finalized session also awards +2 growth
+    const awardsGrowth = session !== undefined && !session.mood;
+    if (awardsGrowth) {
+      useAppStore.getState().addGrowth(session!.parkId, 2);
+    }
+    const visits = state.visits.map((v) =>
+      v.id === sessionId
+        ? {
+            ...v,
+            mood,
+            growthGained: awardsGrowth ? (v.growthGained ?? 0) + 2 : v.growthGained,
+          }
+        : v
+    );
+    set({ visits });
+    saveState({ visits, active: state.active });
+    useResearchStore.getState().log("mood_added", { sessionId, mood });
+  },
+
+  addSessionPhoto: (sessionId, blobId) => {
+    const visits = get().visits.map((v) =>
+      v.id === sessionId
+        ? { ...v, photoBlobIds: [...(v.photoBlobIds ?? []), blobId] }
+        : v
+    );
+    set({ visits });
+    saveState({ visits, active: get().active });
+    useResearchStore.getState().log("visit_photo", { sessionId, blobId });
   },
 
   clearVisits: () => {
-    set({ visits: [], current: null });
-    saveState({ visits: [], current: null });
+    set({ visits: [], active: null });
+    saveState({ visits: [], active: null });
   },
 }));
 
 // Initialize persisted state
 const persisted = loadState();
-useVisitStore.setState({ visits: persisted.visits, current: persisted.current });
+useVisitStore.setState({ visits: persisted.visits, active: persisted.active });

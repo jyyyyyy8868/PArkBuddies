@@ -19,6 +19,7 @@ import type {
 import { dataStorage, locationService } from "../services/serviceFactory";
 import { clearAllPhotos } from "../services/photoStorage";
 import { useVisitStore } from "./useVisitStore";
+import { useResearchStore } from "./useResearchStore";
 import { getItemProperty, rarityToItemType } from "../data/itemProperties";
 
 const STORAGE_KEY = "park-buddies-state";
@@ -30,6 +31,8 @@ interface PersistState {
   characters: BuddyCharacter[];
   /** Food inventory: plantId → count (consumable) */
   foodInventory: Record<string, number>;
+  /** ParkBuddy growth points per park (derived from real nature experiences) */
+  growthPoints: Record<string, number>;
 }
 
 function loadState(): PersistState | null {
@@ -43,15 +46,26 @@ function loadState(): PersistState | null {
       gardenItems: parsed.gardenItems ?? [],
       characters: parsed.characters ?? [],
       foodInventory: parsed.foodInventory ?? {},
+      growthPoints: parsed.growthPoints ?? {},
     };
   } catch {
     return null;
   }
 }
 
-function saveState(state: PersistState): void {
+/**
+ * Persist app state. growthPoints is read from the live store so callers
+ * don't need to pass it through every action.
+ */
+function saveState(
+  state: Omit<PersistState, "growthPoints">
+): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const growthPoints = useAppStore.getState().growthPoints ?? {};
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...state, growthPoints })
+    );
   } catch (e) {
     console.error("Failed to save state:", e);
   }
@@ -122,6 +136,8 @@ interface AppState {
   gardenItems: GardenItem[];
   characters: BuddyCharacter[];
   foodInventory: Record<string, number>;
+  /** ParkBuddy growth points per park */
+  growthPoints: Record<string, number>;
   userLocation: LocationResult | null;
   locationRequested: boolean;
   locationLoading: boolean;
@@ -152,6 +168,12 @@ interface AppState {
 
   // Buddy
   getBuddyState: (parkId: string) => BuddyState;
+
+  // ParkBuddy growth
+  /** Add growth points to a park's buddy (real nature experiences, no punishments) */
+  addGrowth: (parkId: string, points: number) => void;
+  /** Get total growth points for a park */
+  getGrowthPoints: (parkId: string) => number;
 
   // Garden
   getGardenItemsForPark: (parkId: string) => GardenItem[];
@@ -197,6 +219,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   gardenItems: [],
   characters: [],
   foodInventory: {},
+  growthPoints: {},
   userLocation: null,
   locationRequested: false,
   locationLoading: false,
@@ -245,6 +268,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         gardenItems: saved.gardenItems ?? [],
         characters: migratedCharacters,
         foodInventory: foodInv,
+        growthPoints: saved.growthPoints ?? {},
       });
       saveState({
         user: saved.user,
@@ -501,6 +525,29 @@ export const useAppStore = create<AppState>((set, get) => ({
     return "unknown";
   },
 
+  // ===========================================================================
+  // ParkBuddy growth
+  // ===========================================================================
+
+  addGrowth: (parkId, points) => {
+    if (points <= 0) return;
+    const state = get();
+    const current = state.growthPoints ?? {};
+    const next = { ...current, [parkId]: (current[parkId] ?? 0) + points };
+    set({ growthPoints: next });
+    saveState({
+      user: state.user,
+      discoveries: state.discoveries,
+      gardenItems: state.gardenItems,
+      characters: state.characters,
+      foodInventory: state.foodInventory,
+    });
+  },
+
+  getGrowthPoints: (parkId) => {
+    return get().growthPoints?.[parkId] ?? 0;
+  },
+
   getGardenItemsForPark: (parkId) => {
     return get().gardenItems.filter((g) => g.parkId === parkId);
   },
@@ -748,6 +795,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   deleteAllData: async () => {
     await clearAllPhotos();
     useVisitStore.getState().clearVisits();
+    useResearchStore.getState().clearResearch();
     const newUser: UserProfile = {
       id: generateUserId(),
       nickname: pickNickname(),
@@ -759,6 +807,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       gardenItems: [],
       characters: [],
       foodInventory: {},
+      growthPoints: {},
       userLocation: null,
       locationRequested: false,
     });

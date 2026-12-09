@@ -1,7 +1,7 @@
 // Explore home page — park list / map view
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Map, List, Search, MapPin, X, Navigation, Crosshair, ChevronDown } from "lucide-react";
+import { Map, List, Search, MapPin, X, Navigation, Crosshair, ChevronDown, Sparkles, Leaf } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import ParkCard from "@/components/ParkCard";
 import ParkMap from "@/components/ParkMap";
@@ -55,13 +55,48 @@ export default function Explore() {
     });
   }, [parks, search, district]);
 
+  // Seasonal plants worth seeing this month (optional, non-intrusive)
+  const currentMonth = new Date().getMonth() + 1;
+  const seasonalPlants = useMemo(() => {
+    return parks.flatMap((park) =>
+      park.plants
+        .filter((pl) => pl.seasonMonths?.includes(currentMonth))
+        .map((pl) => ({ park, plant: pl }))
+    );
+  }, [parks, currentMonth]);
+
   return (
     <div className="animate-fade-in px-4 pt-4">
       {/* Header */}
       <header className="mb-4">
-        <h1 className="font-display text-3xl text-sage-800">Park Buddies</h1>
-        <p className="text-sm text-sage-500 mt-1">Step into Shanghai parks, discover plants around you</p>
+        <h1 className="font-display text-3xl text-sage-800">探索</h1>
+        <p className="text-sm text-sage-500 mt-1">走进身边的公园，自然会在不经意间出现</p>
       </header>
+
+      {/* Seasonal discoveries bar */}
+      {seasonalPlants.length > 0 && (
+        <div className="card mb-3 !bg-cream-200/50">
+          <div className="flex items-center gap-1.5 mb-2">
+            <Sparkles className="w-4 h-4 text-honey-400" />
+            <h2 className="text-sm font-medium text-sage-700">
+              {currentMonth} 月值得一看（可选）
+            </h2>
+          </div>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar">
+            {seasonalPlants.map(({ park, plant }) => (
+              <button
+                key={`${park.id}-${plant.id}`}
+                onClick={() => navigate(`/park/${park.id}/clue/${plant.id}`)}
+                className="flex items-center gap-2 px-3 py-2 rounded-full bg-white shadow-card whitespace-nowrap flex-shrink-0"
+              >
+                <Leaf className="w-3.5 h-3.5" style={{ color: park.themeColor }} />
+                <span className="text-xs text-sage-700">{plant.name}</span>
+                <span className="text-[10px] text-sage-400">{park.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Search */}
       <div className="relative mb-3">

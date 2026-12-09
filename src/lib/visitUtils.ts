@@ -1,6 +1,6 @@
 // Visit data aggregation and formatting utilities (for visit diary and reports)
 
-import type { CurrentVisit, Park, ParkVisitSession } from "../models/types";
+import type { Park, ParkVisitSession } from "../models/types";
 
 /** Format seconds as Chinese duration text */
 export function formatDuration(seconds: number): string {
@@ -105,8 +105,10 @@ export function sumVisitsByMonth(visits: ParkVisitSession[], year: string): numb
   return months;
 }
 
-/** Current timestamp of the visit in progress (seconds) */
-export function liveVisitSeconds(current: CurrentVisit | null, now: number): number {
-  if (!current) return 0;
-  return Math.max(0, Math.floor((now - current.startTs) / 1000));
+/** Today's "YYYY-MM-DD" */
+export function todayStr(now = Date.now()): string {
+  const d = new Date(now);
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${day}`;
 }

@@ -1,6 +1,8 @@
-// Profile — user info / stats / permissions / demo mode / data management
+// Profile — user info / ParkBuddy growth / achievements / permissions /
+// research test data / demo mode / data management
 // Route: /profile
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   MapPin,
   Sprout,
@@ -11,35 +13,68 @@ import {
   Trash2,
   ChevronRight,
   Sparkles,
+  Home,
+  Download,
+  Trophy,
+  Footprints,
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
+import { useVisitStore } from "@/store/useVisitStore";
+import { useResearchStore } from "@/store/useResearchStore";
+import { exportEventsCsv, exportFeedbackCsv } from "@/lib/researchExport";
+import { computeAchievements } from "@/lib/achievements";
+import { getGrowthStage } from "@/lib/buddyGrowth";
+import { formatDuration } from "@/lib/visitUtils";
 import DemoBadge from "@/components/DemoBadge";
 import { PENDING_REAL_SERVICES } from "@/services/serviceFactory";
+import { cn } from "@/lib/utils";
 
 export default function Profile() {
+  const navigate = useNavigate();
   const user = useAppStore((s) => s.user);
   const setNickname = useAppStore((s) => s.setNickname);
   const discoveries = useAppStore((s) => s.discoveries);
   const gardenItems = useAppStore((s) => s.gardenItems);
+  const growthPoints = useAppStore((s) => s.growthPoints);
+  const parks = useAppStore((s) => s.parks);
   const locationRequested = useAppStore((s) => s.locationRequested);
   const userLocation = useAppStore((s) => s.userLocation);
   const locationLoading = useAppStore((s) => s.locationLoading);
   const requestLocation = useAppStore((s) => s.requestLocation);
   const deleteAllData = useAppStore((s) => s.deleteAllData);
 
-  // Compute stats from raw state to avoid selector returning a new object causing infinite re-render
-  const visitedParks = new Set(discoveries.map((d) => d.parkId)).size;
-  const discoveredPlants = discoveries.length;
-  const unlockedBuddies = gardenItems.filter(
-    (g) => g.sourceType === "buddy"
-  ).length;
+  const visits = useVisitStore((s) => s.visits);
+  const researchEvents = useResearchStore((s) => s.events);
+  const researchFeedback = useResearchStore((s) => s.feedback);
+  const researchConsent = useResearchStore((s) => s.consent);
+  const setConsent = useResearchStore((s) => s.setConsent);
+  const clearResearch = useResearchStore((s) => s.clearResearch);
+
+  const totalSeconds = visits.reduce((sum, v) => sum + v.durationSeconds, 0);
+
+  // ParkBuddy growth per park (only parks with points or unlocked buddies)
+  const growthEntries = Object.entries(growthPoints ?? {})
+    .map(([parkId, points]) => ({
+      park: parks.find((p) => p.id === parkId),
+      points,
+      growth: getGrowthStage(points),
+    }))
+    .filter((e) => e.park)
+    .sort((a, b) => b.points - a.points);
+
+  const achievements = computeAchievements({
+    visits,
+    discoveries,
+    gardenItems,
+    researchEvents,
+  });
+  const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
   const [editing, setEditing] = useState(false);
   const [nicknameValue, setNicknameValue] = useState(user.nickname);
   const [deleting, setDeleting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Focus input when entering edit mode
   useEffect(() => {
     if (editing && inputRef.current) {
       inputRef.current.focus();
@@ -47,7 +82,6 @@ export default function Profile() {
     }
   }, [editing]);
 
-  // Sync external nickname changes
   useEffect(() => {
     if (!editing) setNicknameValue(user.nickname);
   }, [user.nickname, editing]);
@@ -62,7 +96,7 @@ export default function Profile() {
 
   async function handleDeleteData() {
     const confirmed = window.confirm(
-      "Are you sure you want to delete all personal records?\nThis action cannot be undone, including all discovery records and photos."
+      "确定要删除所有个人记录吗？\n此操作无法撤销，包括探索记录、照片、访园日记和角色成长。"
     );
     if (confirmed) {
       setDeleting(true);
@@ -75,29 +109,28 @@ export default function Profile() {
     }
   }
 
-  // Location status text
-  let locationStatus = "Off";
+  let locationStatus = "未开启";
   if (locationRequested && userLocation) {
-    locationStatus = userLocation.isDemo ? "Demo" : "On";
+    locationStatus = userLocation.isDemo ? "演示" : "已开启";
   }
 
   const statCards = [
     {
-      icon: MapPin,
-      label: "Parks Explored",
-      value: visitedParks,
+      icon: Footprints,
+      label: "自然时长",
+      value: formatDuration(totalSeconds).replace("不足1分钟", "<1分钟"),
       color: "#7C9885",
     },
     {
       icon: Sprout,
-      label: "Plants Discovered",
-      value: discoveredPlants,
+      label: "发现植物",
+      value: discoveries.length,
       color: "#a0845c",
     },
     {
-      icon: Flower2,
-      label: "Buddies Unlocked",
-      value: unlockedBuddies,
+      icon: Trophy,
+      label: "已解锁成就",
+      value: `${unlockedCount}/${achievements.length}`,
       color: "#F0D77B",
     },
   ];
@@ -106,7 +139,7 @@ export default function Profile() {
     <div className="animate-fade-in px-4 pt-4 space-y-4">
       {/* Header */}
       <header>
-        <h1 className="font-display text-3xl text-sage-800">Profile</h1>
+        <h1 className="font-display text-3xl text-sage-800">我的</h1>
       </header>
 
       {/* User card */}
@@ -140,7 +173,7 @@ export default function Profile() {
                 {user.nickname}
               </button>
             )}
-            <p className="text-xs text-sage-400 mt-1">Local Visitor</p>
+            <p className="text-xs text-sage-400 mt-1">点击昵称可以修改</p>
             <p className="text-xs text-sage-300 mt-0.5 truncate">
               ID: {user.id}
             </p>
@@ -154,47 +187,188 @@ export default function Profile() {
           const Icon = card.icon;
           return (
             <div key={card.label} className="card text-center !p-3">
-              <Icon
-                className="w-5 h-5 mx-auto mb-1"
-                style={{ color: card.color }}
-              />
-              <p className="font-display text-2xl text-sage-800">
-                {card.value}
-              </p>
+              <Icon className="w-5 h-5 mx-auto mb-1" style={{ color: card.color }} />
+              <p className="font-display text-xl text-sage-800">{card.value}</p>
               <p className="text-xs text-sage-500 mt-0.5">{card.label}</p>
             </div>
           );
         })}
       </section>
 
+      {/* ParkBuddy growth */}
+      <section className="card">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-serif text-base text-sage-700">ParkBuddy 成长记录</h2>
+          <button
+            onClick={() => navigate("/garden")}
+            className="text-xs text-sage-400 flex items-center"
+          >
+            <Home className="w-3.5 h-3.5 mr-0.5" />
+            去小屋
+          </button>
+        </div>
+        {growthEntries.length === 0 ? (
+          <p className="text-xs text-sage-400">
+            完成公园访问、发现植物或记录自然瞬间，你的伙伴就会慢慢成长（永远不会倒退）
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {growthEntries.map(({ park, points, growth }) => (
+              <div key={park!.id} className="flex items-center gap-3">
+                <span className="text-xl flex-shrink-0">{growth.stage.icon}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-sage-800 truncate">
+                      {park!.name} · {growth.stage.name}
+                    </p>
+                    <span className="text-xs text-sage-400 flex-shrink-0">
+                      {points} 点
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-sage-50 overflow-hidden mt-1">
+                    <div
+                      className="h-full rounded-full bg-sage-400"
+                      style={{ width: `${Math.max(4, growth.progressPct)}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Achievements */}
+      <section className="card">
+        <h2 className="font-serif text-base text-sage-700 mb-3">
+          成就与里程碑（{unlockedCount}/{achievements.length}）
+        </h2>
+        <div className="grid grid-cols-2 gap-2">
+          {achievements.map((a) => (
+            <div
+              key={a.id}
+              className={cn(
+                "rounded-2xl p-3 border transition-all",
+                a.unlocked
+                  ? "bg-sage-50 border-sage-200"
+                  : "bg-cream-200/40 border-dashed border-sage-100"
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <span className={cn("text-xl", !a.unlocked && "opacity-30 grayscale")}>
+                  {a.icon}
+                </span>
+                <div className="min-w-0">
+                  <p
+                    className={cn(
+                      "text-xs font-medium truncate",
+                      a.unlocked ? "text-sage-800" : "text-sage-400"
+                    )}
+                  >
+                    {a.name}
+                  </p>
+                  <p className="text-[10px] text-sage-400 truncate">{a.desc}</p>
+                </div>
+              </div>
+              {!a.unlocked && a.target > 1 && (
+                <p className="text-[10px] text-sage-400 mt-1.5">
+                  {a.current}/{a.target}
+                  {a.id.includes("hour") || a.id.includes("halfday")
+                    ? ` （${Math.floor(a.current / 3600)}h${Math.floor((a.current % 3600) / 60)}m）`
+                    : ""}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Research / user testing data */}
+      <section className="card">
+        <h2 className="font-serif text-base text-sage-700 mb-2">用户测试数据</h2>
+        <p className="text-xs text-sage-400 mb-3">
+          在获得测试者同意后，匿名记录本地使用行为（访问、识别、提示、问卷），仅用于设计研究，可随时导出或清空。
+        </p>
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-sm text-sage-700">记录使用数据</p>
+          <button
+            onClick={() => setConsent(!researchConsent)}
+            className={cn(
+              "w-11 h-6 rounded-full transition-colors relative",
+              researchConsent ? "bg-sage-400" : "bg-cream-300"
+            )}
+            aria-label="切换记录开关"
+          >
+            <span
+              className={cn(
+                "absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all",
+                researchConsent ? "left-[22px]" : "left-0.5"
+              )}
+            />
+          </button>
+        </div>
+        <div className="flex gap-3 text-sm text-sage-600 mb-3">
+          <span>行为事件 {researchEvents.length} 条</span>
+          <span>反馈问卷 {researchFeedback.length} 份</span>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={exportEventsCsv}
+            className="btn-secondary flex-1 !py-2 text-xs"
+            disabled={researchEvents.length === 0}
+          >
+            <Download className="w-3.5 h-3.5" />
+            导出行为 CSV
+          </button>
+          <button
+            onClick={exportFeedbackCsv}
+            className="btn-secondary flex-1 !py-2 text-xs"
+            disabled={researchFeedback.length === 0}
+          >
+            <Download className="w-3.5 h-3.5" />
+            导出问卷 CSV
+          </button>
+        </div>
+        {(researchEvents.length > 0 || researchFeedback.length > 0) && (
+          <button
+            onClick={() => {
+              if (window.confirm("确定清空测试数据？此操作无法撤销。")) {
+                clearResearch();
+              }
+            }}
+            className="btn-ghost w-full text-xs text-sage-400 mt-2"
+          >
+            清空测试数据
+          </button>
+        )}
+      </section>
+
       {/* Permission management */}
       <section className="card">
-        <h2 className="font-serif text-base text-sage-700 mb-3">Permission Management</h2>
+        <h2 className="font-serif text-base text-sage-700 mb-3">权限管理</h2>
         <div className="space-y-3">
-          {/* Location */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <Navigation className="w-4 h-4 text-sage-400 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm text-sage-700">Location</p>
+                <p className="text-sm text-sage-700">定位</p>
                 <p className="text-xs text-sage-400">
-                  MVP uses foreground location, no background tracking
+                  仅前台定位，不后台追踪 · 不开启也能手动选择公园
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <span
-                className={`text-xs ${
-                  locationStatus === "Off"
-                    ? "text-sage-400"
-                    : locationStatus === "Demo"
-                    ? "text-honey-500"
-                    : "text-sage-600"
-                }`}
-              >
-                {locationLoading ? "Locating..." : locationStatus}
-              </span>
-            </div>
+            <span
+              className={cn(
+                "text-xs flex-shrink-0",
+                locationStatus === "未开启"
+                  ? "text-sage-400"
+                  : locationStatus === "演示"
+                  ? "text-honey-500"
+                  : "text-sage-600"
+              )}
+            >
+              {locationLoading ? "定位中…" : locationStatus}
+            </span>
           </div>
           {!locationRequested && (
             <button
@@ -203,21 +377,18 @@ export default function Profile() {
               disabled={locationLoading}
             >
               <Navigation className="w-4 h-4" />
-              Enable Location
+              开启定位
             </button>
           )}
-          {/* Camera */}
           <div className="flex items-center justify-between pt-3 border-t border-sage-100">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <Camera className="w-4 h-4 text-sage-400 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm text-sage-700">Camera</p>
-                <p className="text-xs text-sage-400">Authorization required when taking photos</p>
+                <p className="text-sm text-sage-700">相机</p>
+                <p className="text-xs text-sage-400">拍照识别植物时按需授权</p>
               </div>
             </div>
-            <span className="text-xs text-sage-400 flex-shrink-0">
-              On-demand
-            </span>
+            <span className="text-xs text-sage-400 flex-shrink-0">按需</span>
           </div>
         </div>
       </section>
@@ -225,8 +396,8 @@ export default function Profile() {
       {/* Demo mode */}
       <section className="card">
         <div className="flex items-center gap-2 mb-3">
-          <DemoBadge label="Demo Mode" />
-          <h2 className="font-serif text-base text-sage-700">Currently in Demo Mode</h2>
+          <DemoBadge label="演示模式" />
+          <h2 className="font-serif text-base text-sage-700">以下能力使用演示数据</h2>
         </div>
         <div className="space-y-2">
           {PENDING_REAL_SERVICES.map((service) => (
@@ -236,12 +407,8 @@ export default function Profile() {
             >
               <Sparkles className="w-3.5 h-3.5 text-honey-400 flex-shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-sage-700 font-medium">
-                  {service.name}
-                </p>
-                <p className="text-xs text-sage-400 mt-0.5">
-                  {service.description}
-                </p>
+                <p className="text-sm text-sage-700 font-medium">{service.name}</p>
+                <p className="text-xs text-sage-400 mt-0.5">{service.description}</p>
                 <p className="text-xs text-sage-300 mt-0.5">
                   Config key: {service.configKey}
                 </p>
@@ -250,23 +417,23 @@ export default function Profile() {
           ))}
         </div>
         <p className="text-xs text-sage-400 mt-3 italic">
-          Once real services are connected, verification and reward determination will run on the server
+          接入真实识别服务后，验证与奖励判定将交由服务端处理
         </p>
       </section>
 
       {/* Data management */}
       <section className="card">
-        <h2 className="font-serif text-base text-sage-700 mb-3">Data Management</h2>
+        <h2 className="font-serif text-base text-sage-700 mb-3">数据管理</h2>
         <button
           onClick={handleDeleteData}
           disabled={deleting}
           className="btn-secondary w-full !bg-red-50 !text-red-600 hover:!bg-red-100"
         >
           <Trash2 className="w-4 h-4" />
-          {deleting ? "Deleting..." : "Delete all personal records"}
+          {deleting ? "删除中…" : "删除所有个人记录"}
         </button>
         <p className="text-xs text-sage-400 mt-2">
-          This action cannot be undone, including all discovery records and photos
+          此操作无法撤销，包括探索记录、照片、访园日记和角色成长
         </p>
       </section>
 
@@ -276,8 +443,8 @@ export default function Profile() {
           <Info className="w-4 h-4 text-sage-400" />
           <h2 className="font-display text-lg text-sage-800">Park Buddies</h2>
         </div>
-        <p className="text-sm text-sage-600">Exploring Shanghai parks out of curiosity</p>
-        <p className="text-xs text-sage-400 mt-2">v0.1.0 MVP · Demo Version</p>
+        <p className="text-sm text-sage-600">你不必刻意寻找自然，它一直都在</p>
+        <p className="text-xs text-sage-400 mt-2">V2.0 · Demo Version</p>
       </section>
     </div>
   );
