@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { useAppStore } from "@/store/useAppStore";
 import BottomNav from "@/components/BottomNav";
+import ParkVisitTracker from "@/components/ParkVisitTracker";
 import Explore from "@/pages/Explore";
 import ParkDetail from "@/pages/ParkDetail";
 import PlantClue from "@/pages/PlantClue";
@@ -21,6 +22,7 @@ export default function App() {
   return (
     <Router basename={import.meta.env.PROD ? "/PArkBuddies" : "/"}>
       <div className="app-container pb-20">
+        <ParkVisitTracker />
         <Routes>
           <Route path="/" element={<Navigate to="/explore" replace />} />
           <Route path="/explore" element={<Explore />} />

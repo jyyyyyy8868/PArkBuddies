@@ -18,6 +18,7 @@ import type {
 } from "../models/types";
 import { dataStorage, locationService } from "../services/serviceFactory";
 import { clearAllPhotos } from "../services/photoStorage";
+import { useVisitStore } from "./useVisitStore";
 import { getItemProperty, rarityToItemType } from "../data/itemProperties";
 
 const STORAGE_KEY = "park-buddies-state";
@@ -746,6 +747,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   deleteAllData: async () => {
     await clearAllPhotos();
+    useVisitStore.getState().clearVisits();
     const newUser: UserProfile = {
       id: generateUserId(),
       nickname: pickNickname(),

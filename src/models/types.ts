@@ -273,6 +273,36 @@ export interface LocationResult {
   isDemo: boolean;
 }
 
+/** Park visit session (auto-recorded dwell time via geofence detection) */
+export interface ParkVisitSession {
+  /** Record ID */
+  id: string;
+  /** Park ID */
+  parkId: string;
+  /** Visit date (YYYY-MM-DD, based on entry time) */
+  date: string;
+  /** Entry timestamp */
+  startTs: number;
+  /** Exit timestamp */
+  endTs: number;
+  /** Dwell duration in seconds */
+  durationSeconds: number;
+  /** Whether it is a demo mode record */
+  isDemo: boolean;
+}
+
+/** In-progress visit state (parkId null means not in any park) */
+export interface CurrentVisit {
+  parkId: string;
+  /** Session date (YYYY-MM-DD), a new session starts when the date changes */
+  date: string;
+  /** Entry timestamp */
+  startTs: number;
+  /** Last heartbeat timestamp */
+  lastTickTs: number;
+  isDemo: boolean;
+}
+
 /** Map adapter config */
 export interface MapConfig {
   service: "demo" | "gaode" | "tencent";

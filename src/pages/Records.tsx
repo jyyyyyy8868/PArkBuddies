@@ -1,14 +1,24 @@
-// Discovery records — all user plant discovery history
+// Records page — with four tabs: discovery records / visit diary / monthly report / yearly report
 // Route: /records
-// Shows discovery records in reverse chronological order, supports filtering by park
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Clock, MapPin, ChevronRight, Camera, BookOpen } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { getPhotoURL } from "@/services/photoStorage";
 import DemoBadge from "@/components/DemoBadge";
+import VisitDiary from "@/pages/VisitDiary";
+import { MonthlyReport, YearlyReport } from "@/pages/VisitReports";
 import type { Park, PlantDiscovery, UserDiscovery } from "@/models/types";
 import { cn } from "@/lib/utils";
+
+type RecordsTab = "discoveries" | "diary" | "monthly" | "yearly";
+
+const TABS: { value: RecordsTab; label: string }[] = [
+  { value: "discoveries", label: "发现记录" },
+  { value: "diary", label: "访园日记" },
+  { value: "monthly", label: "月度报告" },
+  { value: "yearly", label: "年度报告" },
+];
 
 /** Format date */
 function formatDate(ts: number): string {
@@ -104,7 +114,8 @@ function DiscoveryCard({
   );
 }
 
-export default function Records() {
+/** Discovery records tab content */
+function DiscoveriesView() {
   const navigate = useNavigate();
   const discoveries = useAppStore((s) => s.discoveries);
   const parks = useAppStore((s) => s.parks);
@@ -129,38 +140,29 @@ export default function Records() {
   // Empty state
   if (discoveries.length === 0) {
     return (
-      <div className="animate-fade-in px-4 pt-4">
-        <header className="mb-6">
-          <h1 className="font-display text-3xl text-sage-800">Discovery Records</h1>
-        </header>
-        <div className="card flex flex-col items-center text-center py-12">
-          <div className="w-24 h-24 rounded-full bg-sage-100 flex items-center justify-center mb-4">
-            <BookOpen className="w-10 h-10 text-sage-400" />
-          </div>
-          <p className="text-sage-600 mb-1">No discoveries yet</p>
-          <p className="text-sm text-sage-400 mb-6">
-            Take photos in parks to discover plants!
-          </p>
-          <button
-            onClick={() => navigate("/explore")}
-            className="btn-primary"
-          >
-            Explore
-          </button>
+      <div className="card flex flex-col items-center text-center py-12">
+        <div className="w-24 h-24 rounded-full bg-sage-100 flex items-center justify-center mb-4">
+          <BookOpen className="w-10 h-10 text-sage-400" />
         </div>
+        <p className="text-sage-600 mb-1">还没有发现植物</p>
+        <p className="text-sm text-sage-400 mb-6">
+          去公园里给植物拍照，发现它们吧！
+        </p>
+        <button
+          onClick={() => navigate("/explore")}
+          className="btn-primary"
+        >
+          去探索
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="animate-fade-in px-4 pt-4">
-      {/* Header */}
-      <header className="mb-4">
-        <h1 className="font-display text-3xl text-sage-800">Discovery Records</h1>
-        <p className="text-sm text-sage-500 mt-1">
-          {discoveries.length} discoveries
-        </p>
-      </header>
+    <div>
+      <p className="text-sm text-sage-500 mb-3">
+        共 {discoveries.length} 条发现
+      </p>
 
       {/* Filter chips */}
       {parksWithDiscoveries.length > 1 && (
@@ -172,7 +174,7 @@ export default function Records() {
               filterParkId === "all" ? "chip-active" : "chip-default"
             )}
           >
-            All
+            全部
           </button>
           {parksWithDiscoveries.map((park) => (
             <button
@@ -207,9 +209,44 @@ export default function Records() {
 
       {sortedDiscoveries.length === 0 && (
         <p className="text-center text-sage-400 py-12 text-sm">
-          No discovery records for this park yet
+          这个公园还没有发现记录
         </p>
       )}
+    </div>
+  );
+}
+
+export default function Records() {
+  const [tab, setTab] = useState<RecordsTab>("discoveries");
+
+  return (
+    <div className="animate-fade-in px-4 pt-4">
+      {/* Header */}
+      <header className="mb-4">
+        <h1 className="font-display text-3xl text-sage-800">我的记录</h1>
+      </header>
+
+      {/* Tabs */}
+      <div className="flex gap-2 overflow-x-auto no-scrollbar mb-4">
+        {TABS.map((t) => (
+          <button
+            key={t.value}
+            onClick={() => setTab(t.value)}
+            className={cn(
+              "chip whitespace-nowrap",
+              tab === t.value ? "chip-active" : "chip-default"
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      {tab === "discoveries" && <DiscoveriesView />}
+      {tab === "diary" && <VisitDiary />}
+      {tab === "monthly" && <MonthlyReport />}
+      {tab === "yearly" && <YearlyReport />}
     </div>
   );
 }
