@@ -17,6 +17,7 @@ import {
   Download,
   Trophy,
   Footprints,
+  X,
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { useVisitStore } from "@/store/useVisitStore";
@@ -105,6 +106,8 @@ export default function Profile() {
   const [celebrating, setCelebrating] = useState<Achievement[] | null>(null);
   const [celebrationLine, setCelebrationLine] = useState("");
   const [wiggleId, setWiggleId] = useState<string | null>(null);
+  // Currently viewed achievement detail (bottom sheet)
+  const [detailItem, setDetailItem] = useState<Achievement | null>(null);
 
   // Freshly unlocked since last visit to this page (used for NEW ribbons)
   const freshIds = new Set(
@@ -137,10 +140,12 @@ export default function Profile() {
     setCelebrating(null);
   }
 
-  function handleBadgeTap(id: string, unlocked: boolean) {
-    if (!unlocked) return;
-    setWiggleId(id);
-    window.setTimeout(() => setWiggleId(null), 700);
+  function handleBadgeTap(a: Achievement) {
+    setDetailItem(a);
+    if (a.unlocked) {
+      setWiggleId(a.id);
+      window.setTimeout(() => setWiggleId(null), 700);
+    }
   }
 
   const [editing, setEditing] = useState(false);
@@ -345,12 +350,12 @@ export default function Profile() {
                   {items.map((a) => (
                     <button
                       key={a.id}
-                      onClick={() => handleBadgeTap(a.id, a.unlocked)}
+                      onClick={() => handleBadgeTap(a)}
                       className={cn(
-                        "relative text-left rounded-2xl p-3 border transition-all overflow-hidden",
+                        "relative text-left rounded-2xl p-3 border transition-all overflow-hidden active:scale-[0.97]",
                         a.unlocked
-                          ? "border shadow-card active:scale-[0.97]"
-                          : "bg-cream-200/40 border-dashed border-sage-100 cursor-default"
+                          ? "border shadow-card"
+                          : "bg-cream-200/40 border-dashed border-sage-100"
                       )}
                       style={
                         a.unlocked
@@ -392,7 +397,7 @@ export default function Profile() {
 
                       {a.unlocked ? (
                         <p className="text-[10px] mt-0.5" style={{ color: `${color}` }}>
-                          已解锁 · 点我试试
+                          已解锁 · 点我看看
                         </p>
                       ) : (
                         <>
@@ -448,6 +453,73 @@ export default function Profile() {
             <button onClick={handleClaimBadges} className="btn-secondary w-full !py-2.5 text-sm">
               收下徽章
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Achievement detail bottom sheet */}
+      {detailItem && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center">
+          <div className="absolute inset-0 bg-black/30" onClick={() => setDetailItem(null)} aria-label="关闭" />
+          <div className="relative w-full max-w-[440px] bg-cream-100 rounded-t-3xl px-5 pt-5 pb-8 animate-pop-in">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-xs text-sage-400 flex items-center gap-1">
+                {ACHIEVEMENT_CATEGORY_META[detailItem.category].icon}
+                {ACHIEVEMENT_CATEGORY_META[detailItem.category].label}
+              </span>
+              <button onClick={() => setDetailItem(null)} aria-label="关闭" className="p-1 text-sage-400">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-col items-center text-center">
+              <div
+                className={cn(
+                  "w-20 h-20 rounded-full border-2 flex items-center justify-center text-4xl mb-3",
+                  !detailItem.unlocked && "grayscale opacity-60"
+                )}
+                style={{
+                  backgroundColor: `${CATEGORY_COLORS[detailItem.category]}1f`,
+                  borderColor: `${CATEGORY_COLORS[detailItem.category]}66`,
+                }}
+              >
+                {detailItem.icon}
+              </div>
+              <h3 className="font-display text-xl text-sage-800">{detailItem.name}</h3>
+              <p className="text-sm text-sage-500 mt-1.5 max-w-[260px]">{detailItem.desc}</p>
+
+              {detailItem.unlocked ? (
+                <div className="mt-4 px-4 py-2 rounded-full text-sm font-medium"
+                  style={{
+                    backgroundColor: `${CATEGORY_COLORS[detailItem.category]}1f`,
+                    color: CATEGORY_COLORS[detailItem.category],
+                  }}
+                >
+                  ✓ 已解锁{freshIds.has(detailItem.id) ? " · NEW" : ""}
+                </div>
+              ) : (
+                <div className="w-full max-w-[260px] mt-4">
+                  <div className="h-2 rounded-full bg-sage-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.max(3, Math.min(100, (detailItem.current / detailItem.target) * 100))}%`,
+                        backgroundColor: `${CATEGORY_COLORS[detailItem.category]}aa`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-xs text-sage-500 mt-2">
+                    当前进度 {detailItem.progressLabel}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <p className="text-[11px] text-sage-300 text-center mt-5">
+              {detailItem.unlocked
+                ? "这枚徽章记录了你在自然里的一段真实时光"
+                : "慢慢来，它会在合适的时候出现"}
+            </p>
           </div>
         </div>
       )}
