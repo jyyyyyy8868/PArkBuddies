@@ -16,6 +16,7 @@ export type ResearchEventType =
   | "identify"
   | "tip_shown"
   | "tip_accepted"
+  | "tip_completed"
   | "tip_skipped"
   | "survey_submitted"
   | "visit_photo"

@@ -13,6 +13,7 @@ import {
   Navigation,
   Timer,
   Leaf,
+  Gift,
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { useVisitStore, liveVisitMs } from "@/store/useVisitStore";
@@ -23,6 +24,18 @@ import { formatDuration, todayStr } from "@/lib/visitUtils";
 import { locationService } from "@/services/serviceFactory";
 import { getPhotoURL } from "@/services/photoStorage";
 import { cn } from "@/lib/utils";
+
+/** localStorage key for in-progress daily tip (surprise task) */
+const TIP_PROGRESS_KEY = "park-buddies-tip-progress";
+
+/** ParkBuddy's surprise feedback lines shown when a tip is completed */
+const BUDDY_CHEERS = [
+  "你注意到的每一片叶子，我都想听听它的故事 🌿",
+  "哇，你真的去看了！这就是我们相遇的方式 ✨",
+  "今天的你，比昨天更靠近自然一点点 🌱",
+  "谢谢你替我看了这一眼风景 🍃",
+  "小小的发现，积攒起来就是大大的陪伴 💚",
+];
 
 // ---------------------------------------------------------------------------
 // Recent discovery card (small thumbnail)
@@ -182,7 +195,21 @@ export default function Home() {
 
   const [showSheet, setShowSheet] = useState(false);
   const [tip, setTip] = useState<NatureTip>(() => getDailyTip());
-  const [tipHandled, setTipHandled] = useState(false);
+  // Tip state machine: idle → accepted (discovering) → done
+  type TipPhase = "idle" | "accepted" | "done";
+  const [tipPhase, setTipPhase] = useState<TipPhase>(() => {
+    // Restore in-progress tip from today (lost on reload otherwise)
+    try {
+      const saved = JSON.parse(localStorage.getItem(TIP_PROGRESS_KEY) ?? "null");
+      if (saved && saved.tipId === getDailyTip().id) return "accepted";
+    } catch {
+      // ignore
+    }
+    return "idle";
+  });
+  const [surprise, setSurprise] = useState<{ total: number; bonus: number; line: string } | null>(
+    null
+  );
   const [, setTick] = useState(0);
 
   const now = Date.now();
@@ -224,15 +251,45 @@ export default function Home() {
 
   const handleAcceptTip = () => {
     researchLog("tip_accepted", { tipId: tip.id, seasonal: tip.seasonMonths !== undefined });
-    if (active || buddyParkId) {
-      addGrowth((active?.parkId ?? buddyParkId) as string, 1);
+    try {
+      localStorage.setItem(
+        TIP_PROGRESS_KEY,
+        JSON.stringify({ tipId: tip.id, acceptedTs: Date.now() })
+      );
+    } catch {
+      // ignore
     }
-    setTipHandled(true);
+    setTipPhase("accepted");
+  };
+
+  const handleCompleteTip = () => {
+    // Little surprise reward: base growth points + a random small bonus
+    const bonus = Math.random() < 0.4 ? 1 + Math.floor(Math.random() * 2) : 0;
+    const total = 3 + bonus;
+    const parkId = active?.parkId ?? buddyParkId ?? parks[0]?.id;
+    if (parkId) {
+      addGrowth(parkId, total);
+    }
+    const line =
+      BUDDY_CHEERS[Math.floor(Math.random() * BUDDY_CHEERS.length)];
+    researchLog("tip_completed", { tipId: tip.id, bonus, total });
+    try {
+      localStorage.removeItem(TIP_PROGRESS_KEY);
+    } catch {
+      // ignore
+    }
+    setTipPhase("done");
+    setSurprise({ total, bonus, line });
   };
 
   const handleSkipTip = () => {
     researchLog("tip_skipped", { tipId: tip.id });
-    setTipHandled(true);
+    try {
+      localStorage.removeItem(TIP_PROGRESS_KEY);
+    } catch {
+      // ignore
+    }
+    setTipPhase("done");
   };
 
   const greeting = (() => {
@@ -334,8 +391,8 @@ export default function Home() {
           </span>
         </div>
 
-        {/* Optional serendipitous tip */}
-        {!tipHandled ? (
+        {/* Optional serendipitous tip (surprise task flow) */}
+        {tipPhase === "idle" && (
           <div className="rounded-2xl bg-cream-200/60 p-4">
             <div className="flex items-start gap-3">
               <span className="text-2xl flex-shrink-0">{tip.icon}</span>
@@ -372,12 +429,73 @@ export default function Home() {
               </button>
             </div>
           </div>
-        ) : (
+        )}
+
+        {tipPhase === "accepted" && (
+          <div className="rounded-2xl bg-honey-200/50 border border-honey-300/60 p-4">
+            <div className="flex items-start gap-3">
+              <span className="text-2xl flex-shrink-0 animate-breathe">{tip.icon}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs text-honey-500 mb-1">发现中 · 完成后有小小惊喜 🎁</p>
+                <p className="text-sm text-sage-700">{tip.text}</p>
+              </div>
+            </div>
+            <button
+              onClick={handleCompleteTip}
+              className="btn-primary !py-2.5 text-xs w-full mt-3"
+            >
+              <Gift className="w-3.5 h-3.5" />
+              我发现了！领取惊喜
+            </button>
+            <button
+              onClick={handleSkipTip}
+              className="btn-ghost !py-1 text-[11px] w-full text-sage-400 mt-1"
+            >
+              算了，先跳过
+            </button>
+          </div>
+        )}
+
+        {tipPhase === "done" && (
           <p className="text-xs text-sage-400 text-center py-2">
             🌿 今天的小发现已记录，慢慢散步就好
           </p>
         )}
       </section>
+
+      {/* Surprise reward modal */}
+      {surprise && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-6">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setSurprise(null)}
+          />
+          <div className="relative w-full max-w-[340px] bg-cream-100 rounded-3xl p-6 text-center shadow-soft animate-pop-in">
+            <div className="text-5xl mb-2 animate-breathe">{tip.icon}</div>
+            <p className="text-xs text-honey-500 font-medium mb-1">✨ 小惊喜 ✨</p>
+            <h3 className="font-display text-2xl text-sage-800">
+              +{surprise.total} 成长点
+            </h3>
+            {surprise.bonus > 0 && (
+              <p className="text-xs text-honey-500 mt-1">
+                包含惊喜加成 +{surprise.bonus} 🎉
+              </p>
+            )}
+            <p className="text-sm text-sage-600 mt-3 leading-relaxed">
+              {surprise.line}
+            </p>
+            <p className="text-[11px] text-sage-400 mt-2">
+              已计入 {parks.find((p) => p.id === (active?.parkId ?? buddyParkId))?.name ?? "你的公园"} 的 ParkBuddy
+            </p>
+            <button
+              onClick={() => setSurprise(null)}
+              className="btn-primary w-full !py-2.5 text-sm mt-4"
+            >
+              继续散步
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Recent discoveries */}
       <section>
