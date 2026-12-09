@@ -22,12 +22,42 @@ import { useAppStore } from "@/store/useAppStore";
 import { useVisitStore } from "@/store/useVisitStore";
 import { useResearchStore } from "@/store/useResearchStore";
 import { exportEventsCsv, exportFeedbackCsv } from "@/lib/researchExport";
-import { computeAchievements } from "@/lib/achievements";
+import { computeAchievements, ACHIEVEMENT_CATEGORY_META, type Achievement, type AchievementCategory } from "@/lib/achievements";
 import { getGrowthStage } from "@/lib/buddyGrowth";
 import { formatDuration } from "@/lib/visitUtils";
 import DemoBadge from "@/components/DemoBadge";
 import { PENDING_REAL_SERVICES } from "@/services/serviceFactory";
 import { cn } from "@/lib/utils";
+
+/** localStorage key: achievement ids the user has already been shown as unlocked */
+const ACHIEVEMENTS_SEEN_KEY = "park-buddies-achievements-seen";
+
+function loadSeenIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(ACHIEVEMENTS_SEEN_KEY);
+    return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+/** Category accent colors (aligned with the sage/cream/earth/honey palette) */
+const CATEGORY_COLORS: Record<AchievementCategory, string> = {
+  footprint: "#7C9885",
+  time: "#e0c44a",
+  moment: "#a0845c",
+  curiosity: "#bda884",
+};
+
+const CATEGORY_ORDER: AchievementCategory[] = ["footprint", "time", "moment", "curiosity"];
+
+/** Celebration lines shown in the unlock modal */
+const UNLOCK_LINES = [
+  "你的自然时光被记住了 🌿",
+  "小小的坚持，正在慢慢发光 ✨",
+  "又一枚徽章找到了它的主人 💚",
+  "自然替你把这一刻收藏好了 🍃",
+];
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -69,6 +99,49 @@ export default function Profile() {
     researchEvents,
   });
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
+
+  // ---- Achievement celebration & NEW badges ----
+  const [seenIds, setSeenIds] = useState<Set<string>>(() => loadSeenIds());
+  const [celebrating, setCelebrating] = useState<Achievement[] | null>(null);
+  const [celebrationLine, setCelebrationLine] = useState("");
+  const [wiggleId, setWiggleId] = useState<string | null>(null);
+
+  // Freshly unlocked since last visit to this page (used for NEW ribbons)
+  const freshIds = new Set(
+    achievements.filter((a) => a.unlocked && !seenIds.has(a.id)).map((a) => a.id)
+  );
+
+  // On first mount: if there are unseen unlocked badges, throw a celebration
+  useEffect(() => {
+    const fresh = achievements.filter((a) => a.unlocked && !loadSeenIds().has(a.id));
+    if (fresh.length > 0) {
+      setCelebrating(fresh);
+      setCelebrationLine(
+        UNLOCK_LINES[Math.floor(Math.random() * UNLOCK_LINES.length)]
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function handleClaimBadges() {
+    const all = new Set<string>(seenIds);
+    achievements.forEach((a) => {
+      if (a.unlocked) all.add(a.id);
+    });
+    try {
+      localStorage.setItem(ACHIEVEMENTS_SEEN_KEY, JSON.stringify([...all]));
+    } catch {
+      // ignore
+    }
+    setSeenIds(all);
+    setCelebrating(null);
+  }
+
+  function handleBadgeTap(id: string, unlocked: boolean) {
+    if (!unlocked) return;
+    setWiggleId(id);
+    window.setTimeout(() => setWiggleId(null), 700);
+  }
 
   const [editing, setEditing] = useState(false);
   const [nicknameValue, setNicknameValue] = useState(user.nickname);
@@ -240,48 +313,144 @@ export default function Profile() {
 
       {/* Achievements */}
       <section className="card">
-        <h2 className="font-serif text-base text-sage-700 mb-3">
-          成就与里程碑（{unlockedCount}/{achievements.length}）
-        </h2>
-        <div className="grid grid-cols-2 gap-2">
-          {achievements.map((a) => (
-            <div
-              key={a.id}
-              className={cn(
-                "rounded-2xl p-3 border transition-all",
-                a.unlocked
-                  ? "bg-sage-50 border-sage-200"
-                  : "bg-cream-200/40 border-dashed border-sage-100"
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <span className={cn("text-xl", !a.unlocked && "opacity-30 grayscale")}>
-                  {a.icon}
-                </span>
-                <div className="min-w-0">
-                  <p
-                    className={cn(
-                      "text-xs font-medium truncate",
-                      a.unlocked ? "text-sage-800" : "text-sage-400"
-                    )}
-                  >
-                    {a.name}
-                  </p>
-                  <p className="text-[10px] text-sage-400 truncate">{a.desc}</p>
+        <div className="flex items-center justify-between mb-1">
+          <h2 className="font-serif text-base text-sage-700">成就与里程碑</h2>
+          <span className="text-xs text-sage-500 font-medium">
+            {unlockedCount}/{achievements.length}
+          </span>
+        </div>
+        <p className="text-xs text-sage-400 mb-4">
+          悄悄记录你的每一步，不催你、不评比
+        </p>
+
+        <div className="space-y-4">
+          {CATEGORY_ORDER.map((category) => {
+            const meta = ACHIEVEMENT_CATEGORY_META[category];
+            const color = CATEGORY_COLORS[category];
+            const items = achievements.filter((a) => a.category === category);
+            const catUnlocked = items.filter((a) => a.unlocked).length;
+            return (
+              <div key={category}>
+                {/* Category header */}
+                <div className="flex items-center gap-1.5 mb-2">
+                  <span className="text-sm">{meta.icon}</span>
+                  <span className="text-xs font-medium text-sage-700">{meta.label}</span>
+                  <span className="text-[10px] text-sage-300">{meta.hint}</span>
+                  <span className="ml-auto text-[10px] text-sage-400 flex-shrink-0">
+                    {catUnlocked}/{items.length}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {items.map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() => handleBadgeTap(a.id, a.unlocked)}
+                      className={cn(
+                        "relative text-left rounded-2xl p-3 border transition-all overflow-hidden",
+                        a.unlocked
+                          ? "border shadow-card active:scale-[0.97]"
+                          : "bg-cream-200/40 border-dashed border-sage-100 cursor-default"
+                      )}
+                      style={
+                        a.unlocked
+                          ? { backgroundColor: `${color}14`, borderColor: `${color}55` }
+                          : undefined
+                      }
+                    >
+                      {/* Shine sweep on unlocked badges */}
+                      {a.unlocked && (
+                        <div className="pointer-events-none absolute inset-0">
+                          <div className="absolute top-0 bottom-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-shine" />
+                        </div>
+                      )}
+
+                      {/* NEW ribbon for freshly unlocked badges */}
+                      {freshIds.has(a.id) && (
+                        <span className="absolute top-1.5 right-1.5 text-[9px] px-1.5 py-0.5 rounded-full bg-honey-400 text-sage-900 font-medium animate-pop-in">
+                          NEW
+                        </span>
+                      )}
+
+                      <span
+                        className={cn(
+                          "text-2xl block mb-1",
+                          !a.unlocked && "opacity-25 grayscale",
+                          wiggleId === a.id && "animate-wiggle inline-block"
+                        )}
+                      >
+                        {a.icon}
+                      </span>
+                      <p
+                        className={cn(
+                          "text-xs font-medium truncate",
+                          a.unlocked ? "text-sage-800" : "text-sage-400"
+                        )}
+                      >
+                        {a.name}
+                      </p>
+
+                      {a.unlocked ? (
+                        <p className="text-[10px] mt-0.5" style={{ color: `${color}` }}>
+                          已解锁 · 点我试试
+                        </p>
+                      ) : (
+                        <>
+                          <p className="text-[10px] text-sage-400 truncate mt-0.5">{a.desc}</p>
+                          {/* Progress bar */}
+                          <div className="h-1.5 rounded-full bg-sage-100 overflow-hidden mt-2">
+                            <div
+                              className="h-full rounded-full transition-all"
+                              style={{
+                                width: `${Math.max(3, Math.min(100, (a.current / a.target) * 100))}%`,
+                                backgroundColor: `${color}99`,
+                              }}
+                            />
+                          </div>
+                          <p className="text-[10px] text-sage-400 mt-1">{a.progressLabel}</p>
+                        </>
+                      )}
+                    </button>
+                  ))}
                 </div>
               </div>
-              {!a.unlocked && a.target > 1 && (
-                <p className="text-[10px] text-sage-400 mt-1.5">
-                  {a.current}/{a.target}
-                  {a.id.includes("hour") || a.id.includes("halfday")
-                    ? ` （${Math.floor(a.current / 3600)}h${Math.floor((a.current % 3600) / 60)}m）`
-                    : ""}
-                </p>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
+
+      {/* Achievement unlock celebration modal */}
+      {celebrating && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-8">
+          <div className="absolute inset-0 bg-sage-900/45" />
+          <div className="relative w-full max-w-[330px] bg-cream-100 rounded-3xl p-6 shadow-float animate-pop-in text-center">
+            <div className="text-4xl mb-2 animate-breathe">🎉</div>
+            <h3 className="font-display text-xl text-sage-800">
+              解锁了 {celebrating.length} 枚新徽章
+            </h3>
+            <p className="text-xs text-sage-500 mt-1 mb-4">{celebrationLine}</p>
+            <div className="flex flex-wrap justify-center gap-3 mb-5">
+              {celebrating.map((a) => (
+                <div key={a.id} className="w-[72px]">
+                  <div
+                    className="w-14 h-14 mx-auto rounded-full border flex items-center justify-center text-2xl animate-pop-in"
+                    style={{
+                      backgroundColor: `${CATEGORY_COLORS[a.category]}1f`,
+                      borderColor: `${CATEGORY_COLORS[a.category]}66`,
+                    }}
+                  >
+                    {a.icon}
+                  </div>
+                  <p className="text-[11px] text-sage-700 mt-1 truncate">{a.name}</p>
+                </div>
+              ))}
+            </div>
+            <button onClick={handleClaimBadges} className="btn-secondary w-full !py-2.5 text-sm">
+              收下徽章
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Research / user testing data */}
       <section className="card">

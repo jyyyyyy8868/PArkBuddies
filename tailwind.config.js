@@ -76,6 +76,15 @@ export default {
           "30%": { opacity: "1" },
           "100%": { opacity: "0", transform: "translateY(-60px) scale(1.2)" },
         },
+        "shine": {
+          "0%": { transform: "translateX(-120%) skewX(-18deg)" },
+          "100%": { transform: "translateX(240%) skewX(-18deg)" },
+        },
+        "wiggle": {
+          "0%, 100%": { transform: "rotate(0deg)" },
+          "25%": { transform: "rotate(-6deg)" },
+          "75%": { transform: "rotate(6deg)" },
+        },
       },
       animation: {
         "fade-in": "fade-in 0.5s ease-out",
@@ -83,6 +92,8 @@ export default {
         "breathe": "breathe 4s ease-in-out infinite",
         "sway": "sway 3s ease-in-out infinite",
         "float-up": "float-up 2s ease-out forwards",
+        "shine": "shine 2.6s ease-in-out infinite",
+        "wiggle": "wiggle 0.6s ease-in-out",
       },
     },
   },
