@@ -72,6 +72,34 @@ export function liveVisitMs(active: ActiveVisit, now: number): number {
 /** Count consecutive outside ticks (non-persisted, resets on reload) */
 let outsideTicks = 0;
 
+/**
+ * After a manual end, suppress geofence auto-start for the same park.
+ * Otherwise the heartbeat (15s) immediately re-opens a new visit while the
+ * user is still inside the park — they said "stop" and it kept recording.
+ * Suppression clears once a tick sees the user outside that park (or in a
+ * different one), so walking away and coming back resumes auto-recording.
+ */
+const MANUAL_END_SUPPRESS_MS = 30 * 60 * 1000;
+const SUPPRESS_KEY = "park-buddies-visit-suppress";
+let lastManualEnd: { parkId: string; ts: number } | null = (() => {
+  try {
+    const raw = localStorage.getItem(SUPPRESS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+})();
+
+function setLastManualEnd(parkId: string | null): void {
+  lastManualEnd = parkId ? { parkId, ts: Date.now() } : null;
+  try {
+    if (parkId) localStorage.setItem(SUPPRESS_KEY, JSON.stringify(lastManualEnd));
+    else localStorage.removeItem(SUPPRESS_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 interface VisitState {
   /** Finalized visit sessions */
   visits: ParkVisitSession[];
@@ -200,7 +228,7 @@ export const useVisitStore = create<VisitState>((set, get) => ({
           startTs: midnight.getTime(),
           lastTickTs: now,
           segStartTs: active.paused ? active.segStartTs : midnight.getTime(),
-          accumulatedMs: 0,
+          accumulatedMs: active.paused ? active.accumulatedMs : 0,
         };
         changed = true;
       }
@@ -220,25 +248,42 @@ export const useVisitStore = create<VisitState>((set, get) => ({
 
     // Auto start when entering a park with no active visit
     if (!active && parkId) {
-      active = {
-        parkId,
-        date: toDateStr(now),
-        startTs: now,
-        lastTickTs: now,
-        accumulatedMs: 0,
-        segStartTs: now,
-        paused: false,
-        isDemo,
-        manual: false,
-        photoBlobIds: [],
-      };
-      outsideTicks = 0;
-      changed = true;
-      useResearchStore.getState().log("visit_start", { parkId, auto: true });
+      // Respect manual-end suppression: don't auto-restart in the same park
+      // right after the user ended a visit there
+      if (
+        lastManualEnd &&
+        lastManualEnd.parkId === parkId &&
+        now - lastManualEnd.ts < MANUAL_END_SUPPRESS_MS
+      ) {
+        // suppressed — fall through to heartbeat handling below
+      } else {
+        setLastManualEnd(null);
+        active = {
+          parkId,
+          date: toDateStr(now),
+          startTs: now,
+          lastTickTs: now,
+          accumulatedMs: 0,
+          segStartTs: now,
+          paused: false,
+          isDemo,
+          manual: false,
+          photoBlobIds: [],
+        };
+        outsideTicks = 0;
+        changed = true;
+        useResearchStore.getState().log("visit_start", { parkId, auto: true });
+      }
     } else if (active) {
       // Refresh heartbeat
       active = { ...active, lastTickTs: now };
       changed = true;
+    }
+
+    // Clear suppression once the user has entered a different park
+    // (parkId null means location unknown — keep suppression)
+    if (!active && lastManualEnd && parkId && parkId !== lastManualEnd.parkId) {
+      setLastManualEnd(null);
     }
 
     if (!changed && visits === state.visits) return;
@@ -251,6 +296,7 @@ export const useVisitStore = create<VisitState>((set, get) => ({
     const state = get();
     if (state.active) return;
     const now = Date.now();
+    setLastManualEnd(null); // manual start overrides any suppression
     const active: ActiveVisit = {
       parkId,
       date: toDateStr(now),
@@ -308,6 +354,8 @@ export const useVisitStore = create<VisitState>((set, get) => ({
     const session = buildSession(active, now, "manual");
     set({ visits: session ? [...state.visits, session] : state.visits, active: null });
     saveState({ visits: session ? [...state.visits, session] : state.visits, active: null });
+    // Suppress geofence auto-restart in this park (user chose to stop)
+    setLastManualEnd(active.parkId);
     useResearchStore.getState().log("visit_end", { parkId: active.parkId, endReason: "manual" });
     return session?.id ?? null;
   },
