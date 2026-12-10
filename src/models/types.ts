@@ -193,7 +193,7 @@ export interface GardenItem {
 export type ItemType = "food" | "clothing" | "decoration";
 
 /** Clothing subtype (equipment slot) */
-export type ClothingSlot = "headwear" | "outfit" | "accessory";
+export type ClothingSlot = "headwear" | "outfit" | "pants" | "footwear" | "accessory";
 
 /** Home decoration subtype */
 export type DecorationSlot = "furniture" | "plant" | "scenery";

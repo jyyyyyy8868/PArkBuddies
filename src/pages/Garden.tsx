@@ -43,8 +43,20 @@ function getHungerLabel(hunger: number): string {
 
 const clothingSlotLabel: Record<string, string> = {
   headwear: "头饰",
-  outfit: "衣服",
+  outfit: "服装",
+  pants: "下装",
+  footwear: "鞋子",
   accessory: "配饰",
+};
+
+// Display order and per-slot equip limits (shown as hints in the clothing tab)
+const CLOTHING_SLOT_ORDER = ["headwear", "outfit", "pants", "footwear", "accessory"];
+const SLOT_LIMIT_HINT: Record<string, string> = {
+  headwear: "头饰 · 最多 1 件",
+  outfit: "服装 · 最多 1 件",
+  pants: "下装 · 最多 1 件",
+  footwear: "鞋子 · 最多 1 件",
+  accessory: "配饰 · 最多 2 件",
 };
 
 const decorationSlotLabel: Record<string, string> = {
@@ -575,7 +587,7 @@ export default function Garden() {
               </div>
             )}
 
-            {/* Clothing panel */}
+            {/* Clothing panel — grouped by slot (hat / outfit / pants / shoes / accessory) */}
             {activeTab === "clothing" && (
               <div>
                 {clothingItems.length === 0 ? (
@@ -583,63 +595,78 @@ export default function Garden() {
                     还没有服饰！去公园发现稀有植物就能获得服饰装扮
                   </p>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2">
-                    {clothingItems.map((item) => {
-                      const isEquipped =
-                        selectedCharacter.equippedClothingIds.includes(item.id);
+                  <div className="space-y-4">
+                    {CLOTHING_SLOT_ORDER.map((slot) => {
+                      const slotItems = clothingItems.filter(
+                        (i) => (i.clothingSlot || "accessory") === slot
+                      );
+                      if (slotItems.length === 0) return null;
                       return (
-                        <button
-                          key={item.id}
-                          onClick={() => handleToggleClothing(item.id)}
-                          className={cn(
-                            "flex flex-col gap-1.5 p-2.5 rounded-2xl transition-all text-left",
-                            isEquipped
-                              ? "ring-2"
-                              : "bg-white hover:bg-sage-50 shadow-card hover:shadow-float"
-                          )}
-                          style={
-                            isEquipped
-                              ? {
-                                  backgroundColor: `${item.themeColor}0D`,
-                                  borderColor: item.themeColor,
-                                }
-                              : undefined
-                          }
-                        >
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
-                              style={{ backgroundColor: `${rarityColor(item.rarity)}1a` }}
-                            >
-                              <SvgDisplay
-                                svg={item.iconSvg}
-                                className="w-full h-full p-1"
-                              />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-sage-800 truncate">
-                                {item.name} {clothingSlotLabel[item.clothingSlot || ""]}
-                              </p>
-                              <p className="text-xs" style={{ color: rarityColor(item.rarity) }}>
-                                Clothing item
-                              </p>
-                            </div>
+                        <div key={slot}>
+                          <p className="text-xs text-sage-500 font-medium mb-1.5">
+                            {SLOT_LIMIT_HINT[slot]}
+                          </p>
+                          <div className="grid grid-cols-2 gap-2">
+                            {slotItems.map((item) => {
+                              const isEquipped =
+                                selectedCharacter.equippedClothingIds.includes(item.id);
+                              return (
+                                <button
+                                  key={item.id}
+                                  onClick={() => handleToggleClothing(item.id)}
+                                  className={cn(
+                                    "flex flex-col gap-1.5 p-2.5 rounded-2xl transition-all text-left",
+                                    isEquipped
+                                      ? "ring-2"
+                                      : "bg-white hover:bg-sage-50 shadow-card hover:shadow-float"
+                                  )}
+                                  style={
+                                    isEquipped
+                                      ? {
+                                          backgroundColor: `${item.themeColor}0D`,
+                                          borderColor: item.themeColor,
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <div
+                                      className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden"
+                                      style={{ backgroundColor: `${rarityColor(item.rarity)}1a` }}
+                                    >
+                                      <SvgDisplay
+                                        svg={item.iconSvg}
+                                        className="w-full h-full p-1"
+                                      />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-sm font-medium text-sage-800 truncate">
+                                        {item.name}
+                                      </p>
+                                      <p className="text-xs" style={{ color: rarityColor(item.rarity) }}>
+                                        {clothingSlotLabel[item.clothingSlot || ""]} · 服饰道具
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {isEquipped && (
+                                    <span
+                                      className="text-xs px-2 py-0.5 rounded-full text-white text-center"
+                                      style={{ backgroundColor: item.themeColor }}
+                                    >
+                                      穿着中
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
                           </div>
-                          {isEquipped && (
-                            <span
-                              className="text-xs px-2 py-0.5 rounded-full text-white text-center"
-                              style={{ backgroundColor: item.themeColor }}
-                            >
-                              Wearing
-                            </span>
-                          )}
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
                 )}
                 <p className="text-xs text-sage-300 mt-2 text-center">
-                  点击服饰给伙伴穿上/脱下
+                  点击穿上/脱下 · 头饰服装下装鞋子各 1 件，配饰可 2 件
                 </p>
               </div>
             )}

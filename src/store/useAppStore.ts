@@ -717,30 +717,43 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     const isEquipped = char.equippedClothingIds.includes(itemId);
 
-    // Get the clothing slot
-    const plant = state.parks
-      .flatMap((p) => p.plants)
-      .find((p) => p.id === itemId);
+    // Per-slot equip limits (user feedback: limits should be per category,
+    // not a global cap — e.g. hat + outfit + pants + shoes + 2 accessories)
+    const SLOT_LIMITS: Record<string, number> = {
+      headwear: 1,
+      outfit: 1,
+      pants: 1,
+      footwear: 1,
+      accessory: 2,
+    };
     const props = getItemProperty(itemId);
     const slot = props.clothingSlot;
+    const limit = slot ? (SLOT_LIMITS[slot] ?? 1) : 1;
 
     let newClothingIds: string[];
     if (isEquipped) {
       // Unequip
       newClothingIds = char.equippedClothingIds.filter((id) => id !== itemId);
     } else {
-      // Equip: first remove equipped clothing in the same slot
+      // All rare plants with the same slot (any park)
       const sameSlotItems = state.parks
         .flatMap((p) => p.plants)
         .filter((p) => {
           const pr = getItemProperty(p.id);
-          return pr.clothingSlot === slot && pr.rarity === "rare";
+          return pr.rarity === "rare" && pr.clothingSlot === slot;
         })
         .map((p) => p.id);
-      const filtered = char.equippedClothingIds.filter(
+      const others = char.equippedClothingIds.filter(
         (id) => !sameSlotItems.includes(id)
       );
-      newClothingIds = [...filtered, itemId];
+      // Keep only the most recent (limit - 1) same-slot items, then add the new one
+      const existingInSlot = char.equippedClothingIds.filter((id) =>
+        sameSlotItems.includes(id)
+      );
+      const keptInSlot = existingInSlot.slice(
+        Math.max(0, existingInSlot.length - (limit - 1))
+      );
+      newClothingIds = [...others, ...keptInSlot, itemId];
     }
 
     const newCharacters = state.characters.map((c) =>

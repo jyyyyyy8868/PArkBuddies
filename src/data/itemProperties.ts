@@ -63,9 +63,24 @@ const outfitSvgs: Record<string, string> = {
   flowerSash: `<g transform="translate(50,45)"><path d="M-15,2 Q0,0 15,2" stroke="#7C9885" stroke-width="3" fill="none"/><circle cx="-10" cy="1" r="2.5" fill="#FFB6C1"/><circle cx="0" cy="-1" r="3" fill="#FF8FA3"/><circle cx="10" cy="1" r="2.5" fill="#FFB6C1"/></g>`,
 };
 
+// Pants/bottoms: worn on legs (50, 62-76)
+const pantsSvgs: Record<string, string> = {
+  // Vine leggings
+  vinePants: `<g transform="translate(50,64)"><path d="M-8,-4 L-9,14 L-3,14 L-2,2 L2,2 L3,14 L9,14 L8,-4 Q0,-8 -8,-4 Z" fill="#6B8E5A"/><path d="M-7,8 Q-4,5 -3,9" stroke="#5A7D4A" stroke-width="1" fill="none"/><path d="M7,8 Q4,5 3,9" stroke="#5A7D4A" stroke-width="1" fill="none"/><circle cx="0" cy="-5" r="1.5" fill="#8FAB85"/></g>`,
+  // Leaf skirt
+  leafSkirt: `<g transform="translate(50,62)"><path d="M-10,0 L-14,12 Q0,16 14,12 L10,0 Z" fill="#9DBF8A"/><path d="M-14,12 L-10,15 M0,13 L0,16 M14,12 L10,15" stroke="#7C9885" stroke-width="1.5"/><ellipse cx="-6" cy="6" rx="3" ry="2" fill="#B5D0A0" transform="rotate(-20 -6 6)"/><ellipse cx="6" cy="7" rx="3" ry="2" fill="#B5D0A0" transform="rotate(20 6 7)"/></g>`,
+};
+
+// Footwear: worn on feet (50, 78-86)
+const footwearSvgs: Record<string, string> = {
+  // Petal shoes
+  petalShoes: `<g transform="translate(50,82)"><ellipse cx="-9" cy="0" rx="6" ry="3.5" fill="#FFB6C1"/><ellipse cx="-9" cy="-1" rx="4" ry="2.5" fill="#FFD0DA"/><ellipse cx="9" cy="0" rx="6" ry="3.5" fill="#FFB6C1"/><ellipse cx="9" cy="-1" rx="4" ry="2.5" fill="#FFD0DA"/></g>`,
+  // Moss boots
+  mossBoots: `<g transform="translate(50,82)"><path d="M-13,-4 L-13,2 Q-13,4 -10,4 L-5,4 Q-3,4 -4,1 L-5,-4 Z" fill="#7C9885"/><path d="M5,-4 L4,1 Q3,4 5,4 L10,4 Q13,4 13,2 L13,-4 Z" fill="#7C9885"/><ellipse cx="-9" cy="-5" rx="4" ry="2" fill="#9DBF8A"/><ellipse cx="9" cy="-5" rx="4" ry="2" fill="#9DBF8A"/></g>`,
+};
+
 // Accessories: small pendants (50, 55-65)
-const accessorySvgs: Record<string, string> = {
-  // Brooch
+const accessorySvgs: Record<string, string> = {  // Brooch
   brooch: `<g transform="translate(50,52)"><circle r="4" fill="#5B7C99"/><circle r="2.5" fill="#E8E8F0"/><circle r="1" fill="#5B7C99"/></g>`,
   // Leaf necklace
   leafNecklace: `<g transform="translate(50,52)"><path d="M-8,0 Q0,2 8,0" stroke="#7C9885" stroke-width="1" fill="none"/><ellipse cx="0" cy="4" rx="3" ry="5" fill="#7C9885" transform="rotate(0)"/><line x1="0" y1="-1" x2="0" y2="7" stroke="#6B8E5A" stroke-width="0.5"/></g>`,
@@ -133,7 +148,7 @@ export const itemProperties: Record<string, ItemProperty> = {
   "hx-ginkgo": { rarity: "rare", clothingSlot: "accessory", decorationSvg: accessorySvgs.ginkgoPin },
   "hx-osmanthus": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.osmanthusCrown },
   "hx-camphor": { rarity: "common", satiety: 15 },
-  "hx-wisteria": { rarity: "rare", clothingSlot: "outfit", decorationSvg: outfitSvgs.flowerSash },
+  "hx-wisteria": { rarity: "rare", clothingSlot: "pants", decorationSvg: pantsSvgs.vinePants },
   "hx-cattail": { rarity: "common", satiety: 8 },
   "hx-purple-leaf-plum": { rarity: "rare", clothingSlot: "accessory", decorationSvg: accessorySvgs.brooch },
   "hx-rose-of-sharon": { rarity: "common", satiety: 10 },
@@ -142,14 +157,14 @@ export const itemProperties: Record<string, ItemProperty> = {
   // Yangpu Park — 11 species
   // Common: Weeping willow, Southern magnolia, Camphor / Rare: Wisteria, Wintersweet, Osmanthus, Camellia, Crabapple / Epic: Wisteria arch
   // =========================================================================
-  "yp-camphor": { rarity: "rare", clothingSlot: "accessory", decorationSvg: accessorySvgs.leafNecklace },
+  "yp-camphor": { rarity: "rare", clothingSlot: "pants", decorationSvg: pantsSvgs.leafSkirt },
   "yp-wisteria": { rarity: "epic", decorationSlot: "scenery", decorationSvg: decorationSvgs.wisteriaArch },
   "yp-wintersweet": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.wintersweetHat },
   "yp-ginkgo": { rarity: "rare", clothingSlot: "accessory", decorationSvg: accessorySvgs.ginkgoPin },
   "yp-osmanthus": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.osmanthusCrown },
   "yp-crape-myrtle": { rarity: "common", satiety: 10 },
   "yp-crabapple": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.crabappleCrown },
-  "yp-camellia": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.camelliaPin },
+  "yp-camellia": { rarity: "rare", clothingSlot: "footwear", decorationSvg: footwearSvgs.petalShoes },
   "yp-plum": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.plumCrown },
   "yp-southern-magnolia": { rarity: "common", satiety: 15 },
   "yp-willow": { rarity: "common", satiety: 8 },
@@ -179,7 +194,7 @@ export const itemProperties: Record<string, ItemProperty> = {
   "jp-camphor": { rarity: "common", satiety: 15 },
   "jp-crape-myrtle": { rarity: "common", satiety: 10 },
   "jp-wintersweet": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.wintersweetHat },
-  "jp-wisteria": { rarity: "rare", clothingSlot: "outfit", decorationSvg: outfitSvgs.flowerSash },
+  "jp-wisteria": { rarity: "rare", clothingSlot: "pants", decorationSvg: pantsSvgs.vinePants },
   "jp-southern-magnolia": { rarity: "common", satiety: 12 },
   "jp-cherry": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.sakuraPin },
   "jp-pomegranate": { rarity: "rare", clothingSlot: "accessory", decorationSvg: accessorySvgs.fruitCharm },
@@ -210,7 +225,7 @@ export const itemProperties: Record<string, ItemProperty> = {
   "he-magnolia": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.magnoliaCrown },
   "he-metasequoia": { rarity: "epic", decorationSlot: "scenery", decorationSvg: decorationSvgs.metasequoiaTree },
   "he-lotus": { rarity: "epic", decorationSlot: "plant", decorationSvg: decorationSvgs.lotusPond },
-  "he-maple": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.mapleHat },
+  "he-maple": { rarity: "rare", clothingSlot: "footwear", decorationSvg: footwearSvgs.petalShoes },
   "he-willow": { rarity: "common", satiety: 8 },
   "he-yulan": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.magnoliaCrown },
   "he-crabapple": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.crabappleCrown },
@@ -218,7 +233,7 @@ export const itemProperties: Record<string, ItemProperty> = {
   // =========================================================================
   // Other parks (People's, Zhongshan, Century)
   // =========================================================================
-  "pp-ginkgo": { rarity: "rare", clothingSlot: "accessory", decorationSvg: accessorySvgs.ginkgoPin },
+  "pp-ginkgo": { rarity: "rare", clothingSlot: "footwear", decorationSvg: footwearSvgs.mossBoots },
   "pp-cherry": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.sakuraPin },
   "pp-magnolia": { rarity: "common", satiety: 12 },
   "zp-osmanthus": { rarity: "rare", clothingSlot: "headwear", decorationSvg: headwearSvgs.osmanthusCrown },
@@ -279,6 +294,8 @@ export function getItemRewardDescription(plantId: string): {
     const slotLabels: Record<string, string> = {
       headwear: "头饰",
       outfit: "服装",
+      pants: "下装",
+      footwear: "鞋子",
       accessory: "配饰",
     };
     const slot = props.clothingSlot ? slotLabels[props.clothingSlot] : "配饰";
