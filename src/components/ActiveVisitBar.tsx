@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Pause, Play, Square } from "lucide-react";
 import { useVisitStore, liveVisitMs } from "@/store/useVisitStore";
 import { useAppStore } from "@/store/useAppStore";
+import { useTr, useLang, trPark } from "@/i18n";
 import DemoBadge from "@/components/DemoBadge";
 
 function formatClock(ms: number): string {
@@ -18,10 +19,15 @@ function formatClock(ms: number): string {
 
 export default function ActiveVisitBar() {
   const navigate = useNavigate();
+  const tr = useTr();
+  const lang = useLang();
   const active = useVisitStore((s) => s.active);
   const pauseVisit = useVisitStore((s) => s.pauseVisit);
   const resumeVisit = useVisitStore((s) => s.resumeVisit);
   const endVisit = useVisitStore((s) => s.endVisit);
+  const activePark = useAppStore((s) =>
+    s.parks.find((p) => p.id === active?.parkId)
+  );
 
   // Ticking clock for live duration
   const [, setNow] = useState(Date.now());
@@ -31,9 +37,7 @@ export default function ActiveVisitBar() {
   }, []);
 
   if (!active) return null;
-  const parkName = useAppStore
-    .getState()
-    .parks.find((p) => p.id === active.parkId)?.name;
+  const parkName = activePark ? trPark(activePark, lang).name : undefined;
 
   const handleEnd = () => {
     const sessionId = endVisit();
@@ -56,8 +60,8 @@ export default function ActiveVisitBar() {
               }`}
             />
             <p className="text-sm font-medium truncate">
-              {active.paused ? "已暂停 · " : "正在记录 · "}
-              {parkName ?? "公园"}
+              {active.paused ? tr("已暂停 · ", "Paused · ") : tr("正在记录 · ", "Recording · ")}
+              {parkName ?? tr("公园", "park")}
             </p>
             {active.isDemo && <DemoBadge />}
           </div>
@@ -69,7 +73,7 @@ export default function ActiveVisitBar() {
           <button
             onClick={resumeVisit}
             className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 transition-colors"
-            aria-label="继续"
+            aria-label={tr("继续", "Resume")}
           >
             <Play className="w-5 h-5" />
           </button>
@@ -77,7 +81,7 @@ export default function ActiveVisitBar() {
           <button
             onClick={pauseVisit}
             className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 transition-colors"
-            aria-label="暂停"
+            aria-label={tr("暂停", "Pause")}
           >
             <Pause className="w-5 h-5" />
           </button>
@@ -85,7 +89,7 @@ export default function ActiveVisitBar() {
         <button
           onClick={handleEnd}
           className="p-2.5 rounded-full bg-white text-sage-700 hover:bg-cream-100 transition-colors"
-          aria-label="结束访问"
+          aria-label={tr("结束访问", "End visit")}
         >
           <Square className="w-5 h-5" fill="currentColor" />
         </button>

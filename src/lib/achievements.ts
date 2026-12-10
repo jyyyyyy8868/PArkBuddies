@@ -4,18 +4,19 @@
 
 import type { GardenItem, ParkVisitSession, UserDiscovery } from "../models/types";
 import type { ResearchEvent } from "../store/useResearchStore";
+import { currentLang } from "@/store/useLangStore";
 import { formatDuration } from "./visitUtils";
 
 export type AchievementCategory = "footprint" | "time" | "moment" | "curiosity";
 
 export const ACHIEVEMENT_CATEGORY_META: Record<
   AchievementCategory,
-  { label: string; icon: string; hint: string }
+  { label: string; icon: string; hint: string; labelEn?: string; hintEn?: string }
 > = {
-  footprint: { label: "探索足迹", icon: "🚶", hint: "你去过的地方" },
-  time: { label: "自然陪伴", icon: "⏳", hint: "你度过的时间" },
-  moment: { label: "记录瞬间", icon: "📷", hint: "你留下的痕迹" },
-  curiosity: { label: "好奇心", icon: "🔍", hint: "你注意到的小事" },
+  footprint: { label: "探索足迹", icon: "🚶", hint: "你去过的地方", labelEn: "Explorer's Footprints", hintEn: "Places you've been" },
+  time: { label: "自然陪伴", icon: "⏳", hint: "你度过的时间", labelEn: "Time in Nature", hintEn: "Moments you've spent" },
+  moment: { label: "记录瞬间", icon: "📷", hint: "你留下的痕迹", labelEn: "Captured Moments", hintEn: "Traces you've left" },
+  curiosity: { label: "好奇心", icon: "🔍", hint: "你注意到的小事", labelEn: "Curiosity", hintEn: "Little things you've noticed" },
 };
 
 export interface Achievement {
@@ -40,8 +41,9 @@ interface AchievementInput {
   researchEvents: ResearchEvent[];
 }
 
-function fmtCount(cur: number, target: number, unit = "次"): string {
-  return `${cur}/${target} ${unit}`;
+function fmtCount(cur: number, target: number, unit = "次", unitEn = "times"): string {
+  const u = currentLang() === "en" ? unitEn : unit;
+  return `${cur}/${target} ${u}`;
 }
 
 function fmtTime(cur: number, target: number): string {
@@ -53,6 +55,8 @@ export function computeAchievements({
   discoveries,
   researchEvents,
 }: AchievementInput): Achievement[] {
+  const en = currentLang() === "en";
+  const t = (zh: string, enStr: string) => (en ? enStr : zh);
   const visitedParks = new Set(visits.map((v) => v.parkId));
   const seconds = visits.reduce((sum, v) => sum + v.durationSeconds, 0);
   const moodVisits = visits.filter((v) => v.mood).length;
@@ -70,8 +74,8 @@ export function computeAchievements({
     // ---- 探索足迹 ----
     {
       id: "first-visit",
-      name: "初次到访",
-      desc: "完成第一次公园访问",
+      name: t("初次到访", "First Visit"),
+      desc: t("完成第一次公园访问", "Complete your first park visit"),
       icon: "👣",
       category: "footprint",
       unlocked: visits.length >= 1,
@@ -81,8 +85,8 @@ export function computeAchievements({
     },
     {
       id: "regular",
-      name: "公园常客",
-      desc: "累计到访 5 次公园",
+      name: t("公园常客", "Park Regular"),
+      desc: t("累计到访 5 次公园", "Visit parks 5 times in total"),
       icon: "🎒",
       category: "footprint",
       unlocked: visits.length >= 5,
@@ -92,8 +96,8 @@ export function computeAchievements({
     },
     {
       id: "visit-10",
-      name: "老朋友",
-      desc: "累计到访 10 次公园",
+      name: t("老朋友", "Old Friend"),
+      desc: t("累计到访 10 次公园", "Visit parks 10 times in total"),
       icon: "🌳",
       category: "footprint",
       unlocked: visits.length >= 10,
@@ -103,31 +107,31 @@ export function computeAchievements({
     },
     {
       id: "park-explorer",
-      name: "公园探索家",
-      desc: "探索过 3 个不同的公园",
+      name: t("公园探索家", "Park Explorer"),
+      desc: t("探索过 3 个不同的公园", "Explore 3 different parks"),
       icon: "🧭",
       category: "footprint",
       unlocked: visitedParks.size >= 3,
       current: visitedParks.size,
       target: 3,
-      progressLabel: fmtCount(visitedParks.size, 3, "个"),
+      progressLabel: fmtCount(visitedParks.size, 3, "个", "parks"),
     },
     {
       id: "park-collector",
-      name: "公园收藏家",
-      desc: "探索过 5 个不同的公园",
+      name: t("公园收藏家", "Park Collector"),
+      desc: t("探索过 5 个不同的公园", "Explore 5 different parks"),
       icon: "🗺️",
       category: "footprint",
       unlocked: visitedParks.size >= 5,
       current: visitedParks.size,
       target: 5,
-      progressLabel: fmtCount(visitedParks.size, 5, "个"),
+      progressLabel: fmtCount(visitedParks.size, 5, "个", "parks"),
     },
     // ---- 自然陪伴 ----
     {
       id: "nature-hour",
-      name: "自然一小时",
-      desc: "在自然环境中累计度过 1 小时",
+      name: t("自然一小时", "An Hour in Nature"),
+      desc: t("在自然环境中累计度过 1 小时", "Spend 1 hour in nature in total"),
       icon: "⏳",
       category: "time",
       unlocked: seconds >= 3600,
@@ -137,8 +141,8 @@ export function computeAchievements({
     },
     {
       id: "nature-halfday",
-      name: "自然半日",
-      desc: "在自然环境中累计度过 4 小时",
+      name: t("自然半日", "Half a Day in Nature"),
+      desc: t("在自然环境中累计度过 4 小时", "Spend 4 hours in nature in total"),
       icon: "🌅",
       category: "time",
       unlocked: seconds >= 4 * 3600,
@@ -148,8 +152,8 @@ export function computeAchievements({
     },
     {
       id: "nature-day",
-      name: "自然满日",
-      desc: "在自然环境中累计度过 8 小时",
+      name: t("自然满日", "A Full Day in Nature"),
+      desc: t("在自然环境中累计度过 8 小时", "Spend 8 hours in nature in total"),
       icon: "🌞",
       category: "time",
       unlocked: seconds >= 8 * 3600,
@@ -159,8 +163,8 @@ export function computeAchievements({
     },
     {
       id: "long-stay",
-      name: "沉浸时刻",
-      desc: "一次在公园停留 2 小时以上",
+      name: t("沉浸时刻", "Immersed Moment"),
+      desc: t("一次在公园停留 2 小时以上", "Stay in a park for more than 2 hours at once"),
       icon: "🧘",
       category: "time",
       unlocked: hasLongStay,
@@ -170,8 +174,8 @@ export function computeAchievements({
     },
     {
       id: "early-bird",
-      name: "早起的鸟儿",
-      desc: "在早上 8 点前到访过公园",
+      name: t("早起的鸟儿", "Early Bird"),
+      desc: t("在早上 8 点前到访过公园", "Visit a park before 8 in the morning"),
       icon: "🐦",
       category: "time",
       unlocked: hasEarlyVisit,
@@ -181,8 +185,8 @@ export function computeAchievements({
     },
     {
       id: "sunset-walker",
-      name: "黄昏漫步者",
-      desc: "在傍晚 5 点后到访过公园",
+      name: t("黄昏漫步者", "Sunset Stroller"),
+      desc: t("在傍晚 5 点后到访过公园", "Visit a park after 5 in the evening"),
       icon: "🌆",
       category: "time",
       unlocked: hasSunsetVisit,
@@ -193,30 +197,30 @@ export function computeAchievements({
     // ---- 记录瞬间 ----
     {
       id: "plant-rookie",
-      name: "植物新手",
-      desc: "发现第一种植物",
+      name: t("植物新手", "Plant Rookie"),
+      desc: t("发现第一种植物", "Discover your first plant species"),
       icon: "🌱",
       category: "moment",
       unlocked: discoveries.length >= 1,
       current: Math.min(discoveries.length, 1),
       target: 1,
-      progressLabel: fmtCount(Math.min(discoveries.length, 1), 1, "种"),
+      progressLabel: fmtCount(Math.min(discoveries.length, 1), 1, "种", "species"),
     },
     {
       id: "plant-observer",
-      name: "植物观察员",
-      desc: "发现 10 种不同的植物",
+      name: t("植物观察员", "Plant Observer"),
+      desc: t("发现 10 种不同的植物", "Discover 10 different plant species"),
       icon: "🔎",
       category: "moment",
       unlocked: plantKinds >= 10,
       current: plantKinds,
       target: 10,
-      progressLabel: fmtCount(plantKinds, 10, "种"),
+      progressLabel: fmtCount(plantKinds, 10, "种", "species"),
     },
     {
       id: "mood-keeper",
-      name: "心情收藏家",
-      desc: "为一次访问记录过心情",
+      name: t("心情收藏家", "Mood Collector"),
+      desc: t("为一次访问记录过心情", "Record a mood for a visit"),
       icon: "😊",
       category: "moment",
       unlocked: moodVisits >= 1,
@@ -226,8 +230,8 @@ export function computeAchievements({
     },
     {
       id: "mood-diary",
-      name: "心情日记",
-      desc: "为 3 次访问记录过心情",
+      name: t("心情日记", "Mood Diary"),
+      desc: t("为 3 次访问记录过心情", "Record moods for 3 visits"),
       icon: "📔",
       category: "moment",
       unlocked: moodVisits >= 3,
@@ -237,8 +241,8 @@ export function computeAchievements({
     },
     {
       id: "photo-memory",
-      name: "自然瞬间",
-      desc: "为一次访问记录过照片",
+      name: t("自然瞬间", "Nature Moment"),
+      desc: t("为一次访问记录过照片", "Add a photo to a visit"),
       icon: "📷",
       category: "moment",
       unlocked:
@@ -246,24 +250,24 @@ export function computeAchievements({
         visits.some((v) => (v.photoBlobIds?.length ?? 0) > 0),
       current: photoCount,
       target: 1,
-      progressLabel: fmtCount(photoCount, 1, "张"),
+      progressLabel: fmtCount(photoCount, 1, "张", "photos"),
     },
     {
       id: "photographer",
-      name: "光影收藏家",
-      desc: "累计记录 3 张访问照片",
+      name: t("光影收藏家", "Light Collector"),
+      desc: t("累计记录 3 张访问照片", "Capture 3 visit photos in total"),
       icon: "📸",
       category: "moment",
       unlocked: photoCount >= 3,
       current: photoCount,
       target: 3,
-      progressLabel: fmtCount(photoCount, 3, "张"),
+      progressLabel: fmtCount(photoCount, 3, "张", "photos"),
     },
     // ---- 好奇心 ----
     {
       id: "season-watcher",
-      name: "季节观察者",
-      desc: "接受过一次季节自然提示",
+      name: t("季节观察者", "Season Watcher"),
+      desc: t("接受过一次季节自然提示", "Accept a seasonal nature tip"),
       icon: "🍂",
       category: "curiosity",
       unlocked: tipAcceptedSeasonal,
@@ -273,8 +277,8 @@ export function computeAchievements({
     },
     {
       id: "tip-finder",
-      name: "小发现猎人",
-      desc: "完成 3 次每日小发现任务",
+      name: t("小发现猎人", "Little Discovery Hunter"),
+      desc: t("完成 3 次每日小发现任务", "Complete 3 daily discovery tasks"),
       icon: "🎯",
       category: "curiosity",
       unlocked: tipCompleted >= 3,

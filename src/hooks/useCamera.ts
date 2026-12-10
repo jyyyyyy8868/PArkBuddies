@@ -1,5 +1,6 @@
 // Camera Hook — manages camera stream, capture, resource release
 import { useCallback, useEffect, useRef, useState } from "react";
+import { currentLang } from "@/store/useLangStore";
 
 export type CameraStatus = "idle" | "starting" | "active" | "denied" | "error" | "unavailable";
 
@@ -35,7 +36,11 @@ export function useCamera(): UseCameraResult {
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setStatus("unavailable");
-      setError("Device does not support camera or browser lacks this capability");
+      setError(
+        currentLang() === "en"
+          ? "Device does not support camera or browser lacks this capability"
+          : "设备不支持相机，或浏览器不具备该能力"
+      );
       return;
     }
 
@@ -58,13 +63,24 @@ export function useCamera(): UseCameraResult {
       const err = e as DOMError;
       if (err.name === "NotAllowedError" || err.name === "SecurityError") {
         setStatus("denied");
-        setError("Camera permission denied, you can upload a photo instead");
+        setError(
+          currentLang() === "en"
+            ? "Camera permission denied, you can upload a photo instead"
+            : "相机权限被拒绝，可以改用相册上传照片"
+        );
       } else if (err.name === "NotFoundError" || err.name === "OverconstrainedError") {
         setStatus("unavailable");
-        setError("No available camera found");
+        setError(
+          currentLang() === "en"
+            ? "No available camera found"
+            : "没有找到可用的相机"
+        );
       } else {
         setStatus("error");
-        setError(err.message || "Camera failed to start");
+        setError(
+          err.message ||
+            (currentLang() === "en" ? "Camera failed to start" : "相机启动失败")
+        );
       }
     }
   }, []);

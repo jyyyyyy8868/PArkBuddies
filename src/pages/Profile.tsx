@@ -27,6 +27,8 @@ import { computeAchievements, ACHIEVEMENT_CATEGORY_META, type Achievement, type 
 import { getGrowthStage } from "@/lib/buddyGrowth";
 import { formatDuration } from "@/lib/visitUtils";
 import DemoBadge from "@/components/DemoBadge";
+import LangToggle from "@/components/LangToggle";
+import { useTr, useLang, trPark } from "@/i18n";
 import { PENDING_REAL_SERVICES } from "@/services/serviceFactory";
 import { cn } from "@/lib/utils";
 
@@ -52,12 +54,12 @@ const CATEGORY_COLORS: Record<AchievementCategory, string> = {
 
 const CATEGORY_ORDER: AchievementCategory[] = ["footprint", "time", "moment", "curiosity"];
 
-/** Celebration lines shown in the unlock modal */
-const UNLOCK_LINES = [
-  "你的自然时光被记住了 🌿",
-  "小小的坚持，正在慢慢发光 ✨",
-  "又一枚徽章找到了它的主人 💚",
-  "自然替你把这一刻收藏好了 🍃",
+/** Celebration lines shown in the unlock modal (zh/en pairs) */
+const UNLOCK_LINES: { zh: string; en: string }[] = [
+  { zh: "你的自然时光被记住了 🌿", en: "Your time in nature has been remembered 🌿" },
+  { zh: "小小的坚持，正在慢慢发光 ✨", en: "Your quiet persistence is beginning to glow ✨" },
+  { zh: "又一枚徽章找到了它的主人 💚", en: "Another badge has found its owner 💚" },
+  { zh: "自然替你把这一刻收藏好了 🍃", en: "Nature has tucked this moment away for you 🍃" },
 ];
 
 /** Split an array into fixed-size rows (for the badge wall shelves) */
@@ -82,18 +84,26 @@ function BadgeWall({
   freshIds: Set<string>;
   onTap: (a: Achievement) => void;
 }) {
+  const tr = useTr();
   const litCount = items.filter((a) => a.unlocked).length;
   const rows = chunk(items, 4);
   return (
     <div className="rounded-3xl p-4 mb-4 border border-earth-200/60 bg-gradient-to-b from-honey-200/40 via-cream-200/60 to-cream-100">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-display text-lg text-sage-800">🏅 我的徽章墙</h3>
-        <span className="text-xs text-sage-500">已点亮 {litCount}/{items.length}</span>
+        <h3 className="font-display text-lg text-sage-800">
+          {tr("🏅 我的徽章墙", "🏅 My Badge Wall")}
+        </h3>
+        <span className="text-xs text-sage-500">
+          {tr(`已点亮 ${litCount}/${items.length}`, `Lit ${litCount}/${items.length}`)}
+        </span>
       </div>
 
       {litCount === 0 && (
         <p className="text-xs text-sage-400 text-center py-2 mb-1">
-          还没有徽章亮起——去公园走一走，第一枚就会亮起来 ✨
+          {tr(
+            "还没有徽章亮起——去公园走一走，第一枚就会亮起来 ✨",
+            "No badges are lit yet — take a walk in the park and the first one will light up ✨"
+          )}
         </p>
       )}
 
@@ -106,7 +116,7 @@ function BadgeWall({
                   key={a.id}
                   onClick={() => onTap(a)}
                   className="relative active:scale-90 transition-transform"
-                  title={a.unlocked ? `${a.name} · 已解锁` : `${a.name} · 未解锁`}
+                  title={`${a.name} · ${a.unlocked ? tr("已解锁", "unlocked") : tr("未解锁", "locked")}`}
                 >
                   <span
                     className={cn(
@@ -150,7 +160,10 @@ function BadgeWall({
       </div>
 
       <p className="text-[10px] text-sage-300 text-center mt-3">
-        点亮一枚就会挂上墙 · 空位是还没发生的美好
+        {tr(
+          "点亮一枚就会挂上墙 · 空位是还没发生的美好",
+          "Each lit badge hangs on the wall · the empty spots are moments yet to come"
+        )}
       </p>
     </div>
   );
@@ -158,6 +171,8 @@ function BadgeWall({
 
 export default function Profile() {
   const navigate = useNavigate();
+  const tr = useTr();
+  const lang = useLang();
   const user = useAppStore((s) => s.user);
   const setNickname = useAppStore((s) => s.setNickname);
   const discoveries = useAppStore((s) => s.discoveries);
@@ -200,7 +215,7 @@ export default function Profile() {
   // ---- Achievement celebration & NEW badges ----
   const [seenIds, setSeenIds] = useState<Set<string>>(() => loadSeenIds());
   const [celebrating, setCelebrating] = useState<Achievement[] | null>(null);
-  const [celebrationLine, setCelebrationLine] = useState("");
+  const [celebrationLineIdx, setCelebrationLineIdx] = useState(0);
   const [wiggleId, setWiggleId] = useState<string | null>(null);
   // Currently viewed achievement detail (bottom sheet)
   const [detailItem, setDetailItem] = useState<Achievement | null>(null);
@@ -215,9 +230,7 @@ export default function Profile() {
     const fresh = achievements.filter((a) => a.unlocked && !loadSeenIds().has(a.id));
     if (fresh.length > 0) {
       setCelebrating(fresh);
-      setCelebrationLine(
-        UNLOCK_LINES[Math.floor(Math.random() * UNLOCK_LINES.length)]
-      );
+      setCelebrationLineIdx(Math.floor(Math.random() * UNLOCK_LINES.length));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -270,7 +283,10 @@ export default function Profile() {
 
   async function handleDeleteData() {
     const confirmed = window.confirm(
-      "确定要删除所有个人记录吗？\n此操作无法撤销，包括探索记录、照片、访园日记和角色成长。"
+      tr(
+        "确定要删除所有个人记录吗？\n此操作无法撤销，包括探索记录、照片、访园日记和角色成长。",
+        "Delete all personal records?\nThis cannot be undone — discoveries, photos, visit journals and buddy growth will all be removed."
+      )
     );
     if (confirmed) {
       setDeleting(true);
@@ -283,27 +299,33 @@ export default function Profile() {
     }
   }
 
-  let locationStatus = "未开启";
+  let locationState: "off" | "demo" | "on" = "off";
   if (locationRequested && userLocation) {
-    locationStatus = userLocation.isDemo ? "演示" : "已开启";
+    locationState = userLocation.isDemo ? "demo" : "on";
   }
+  const locationStatus =
+    locationState === "off"
+      ? tr("未开启", "Off")
+      : locationState === "demo"
+      ? tr("演示", "Demo")
+      : tr("已开启", "On");
 
   const statCards = [
     {
       icon: Footprints,
-      label: "自然时长",
+      label: tr("自然时长", "Time in nature"),
       value: formatDuration(totalSeconds).replace("不足1分钟", "<1分钟"),
       color: "#7C9885",
     },
     {
       icon: Sprout,
-      label: "发现植物",
+      label: tr("发现植物", "Plants found"),
       value: discoveries.length,
       color: "#a0845c",
     },
     {
       icon: Trophy,
-      label: "已解锁成就",
+      label: tr("已解锁成就", "Achievements unlocked"),
       value: `${unlockedCount}/${achievements.length}`,
       color: "#F0D77B",
     },
@@ -313,7 +335,7 @@ export default function Profile() {
     <div className="animate-fade-in px-4 pt-4 space-y-4">
       {/* Header */}
       <header>
-        <h1 className="font-display text-3xl text-sage-800">我的</h1>
+        <h1 className="font-display text-3xl text-sage-800">{tr("我的", "Me")}</h1>
       </header>
 
       {/* User card */}
@@ -347,7 +369,7 @@ export default function Profile() {
                 {user.nickname}
               </button>
             )}
-            <p className="text-xs text-sage-400 mt-1">点击昵称可以修改</p>
+            <p className="text-xs text-sage-400 mt-1">{tr("点击昵称可以修改", "Tap your nickname to edit it")}</p>
             <p className="text-xs text-sage-300 mt-0.5 truncate">
               ID: {user.id}
             </p>
@@ -369,21 +391,34 @@ export default function Profile() {
         })}
       </section>
 
+      {/* Language */}
+      <section className="card">
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-sage-700">{tr("语言 Language", "Language")}</p>
+          <LangToggle />
+        </div>
+      </section>
+
       {/* ParkBuddy growth */}
       <section className="card">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-serif text-base text-sage-700">ParkBuddy 成长记录</h2>
+          <h2 className="font-serif text-base text-sage-700">
+            {tr("ParkBuddy 成长记录", "ParkBuddy Growth")}
+          </h2>
           <button
             onClick={() => navigate("/garden")}
             className="text-xs text-sage-400 flex items-center"
           >
             <Home className="w-3.5 h-3.5 mr-0.5" />
-            去小屋
+            {tr("去小屋", "Go to Garden")}
           </button>
         </div>
         {growthEntries.length === 0 ? (
           <p className="text-xs text-sage-400">
-            完成公园访问、发现植物或记录自然瞬间，你的伙伴就会慢慢成长（永远不会倒退）
+            {tr(
+              "完成公园访问、发现植物或记录自然瞬间，你的伙伴就会慢慢成长（永远不会倒退）",
+              "Visit parks, discover plants or record nature moments — your buddies will grow little by little (and never go backwards)"
+            )}
           </p>
         ) : (
           <div className="space-y-3">
@@ -393,10 +428,10 @@ export default function Profile() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <p className="text-sm text-sage-800 truncate">
-                      {park!.name} · {growth.stage.name}
+                      {trPark(park!, lang).name} · {growth.stage.name}
                     </p>
                     <span className="text-xs text-sage-400 flex-shrink-0">
-                      {points} 点
+                      {tr(`${points} 点`, `${points} pts`)}
                     </span>
                   </div>
                   <div className="h-2 rounded-full bg-sage-50 overflow-hidden mt-1">
@@ -415,13 +450,15 @@ export default function Profile() {
       {/* Achievements */}
       <section className="card">
         <div className="flex items-center justify-between mb-1">
-          <h2 className="font-serif text-base text-sage-700">成就与里程碑</h2>
+          <h2 className="font-serif text-base text-sage-700">
+            {tr("成就与里程碑", "Achievements & Milestones")}
+          </h2>
           <span className="text-xs text-sage-500 font-medium">
             {unlockedCount}/{achievements.length}
           </span>
         </div>
         <p className="text-xs text-sage-400 mb-4">
-          悄悄记录你的每一步，不催你、不评比
+          {tr("悄悄记录你的每一步，不催你、不评比", "Quietly noting every step — no rushing, no rankings")}
         </p>
 
         {/* Badge wall showcase */}
@@ -438,8 +475,8 @@ export default function Profile() {
                 {/* Category header */}
                 <div className="flex items-center gap-1.5 mb-2">
                   <span className="text-sm">{meta.icon}</span>
-                  <span className="text-xs font-medium text-sage-700">{meta.label}</span>
-                  <span className="text-[10px] text-sage-300">{meta.hint}</span>
+                  <span className="text-xs font-medium text-sage-700">{lang === "en" ? (meta.labelEn ?? meta.label) : meta.label}</span>
+                  <span className="text-[10px] text-sage-300">{lang === "en" ? (meta.hintEn ?? meta.hint) : meta.hint}</span>
                   <span className="ml-auto text-[10px] text-sage-400 flex-shrink-0">
                     {catUnlocked}/{items.length}
                   </span>
@@ -496,7 +533,7 @@ export default function Profile() {
 
                       {a.unlocked ? (
                         <p className="text-[10px] mt-0.5" style={{ color: `${color}` }}>
-                          已解锁 · 点我看看
+                          {tr("已解锁 · 点我看看", "Unlocked · tap to view")}
                         </p>
                       ) : (
                         <>
@@ -530,9 +567,14 @@ export default function Profile() {
           <div className="relative w-full max-w-[330px] bg-cream-100 rounded-3xl p-6 shadow-float animate-pop-in text-center">
             <div className="text-4xl mb-2 animate-breathe">🎉</div>
             <h3 className="font-display text-xl text-sage-800">
-              解锁了 {celebrating.length} 枚新徽章
+              {tr(
+                `解锁了 ${celebrating.length} 枚新徽章`,
+                `Unlocked ${celebrating.length} new badge${celebrating.length === 1 ? "" : "s"}`
+              )}
             </h3>
-            <p className="text-xs text-sage-500 mt-1 mb-4">{celebrationLine}</p>
+            <p className="text-xs text-sage-500 mt-1 mb-4">
+              {tr(UNLOCK_LINES[celebrationLineIdx].zh, UNLOCK_LINES[celebrationLineIdx].en)}
+            </p>
             <div className="flex flex-wrap justify-center gap-3 mb-5">
               {celebrating.map((a) => (
                 <div key={a.id} className="w-[72px]">
@@ -550,7 +592,7 @@ export default function Profile() {
               ))}
             </div>
             <button onClick={handleClaimBadges} className="btn-secondary w-full !py-2.5 text-sm">
-              收下徽章
+              {tr("收下徽章", "Keep them")}
             </button>
           </div>
         </div>
@@ -559,14 +601,16 @@ export default function Profile() {
       {/* Achievement detail bottom sheet */}
       {detailItem && (
         <div className="fixed inset-0 z-50 flex items-end justify-center">
-          <div className="absolute inset-0 bg-black/30" onClick={() => setDetailItem(null)} aria-label="关闭" />
+          <div className="absolute inset-0 bg-black/30" onClick={() => setDetailItem(null)} aria-label={tr("关闭", "Close")} />
           <div className="relative w-full max-w-[440px] bg-cream-100 rounded-t-3xl px-5 pt-5 pb-8 animate-pop-in">
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs text-sage-400 flex items-center gap-1">
                 {ACHIEVEMENT_CATEGORY_META[detailItem.category].icon}
-                {ACHIEVEMENT_CATEGORY_META[detailItem.category].label}
+                {lang === "en"
+                  ? (ACHIEVEMENT_CATEGORY_META[detailItem.category].labelEn ?? ACHIEVEMENT_CATEGORY_META[detailItem.category].label)
+                  : ACHIEVEMENT_CATEGORY_META[detailItem.category].label}
               </span>
-              <button onClick={() => setDetailItem(null)} aria-label="关闭" className="p-1 text-sage-400">
+              <button onClick={() => setDetailItem(null)} aria-label={tr("关闭", "Close")} className="p-1 text-sage-400">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -594,7 +638,7 @@ export default function Profile() {
                     color: CATEGORY_COLORS[detailItem.category],
                   }}
                 >
-                  ✓ 已解锁{freshIds.has(detailItem.id) ? " · NEW" : ""}
+                  {tr("✓ 已解锁", "✓ Unlocked")}{freshIds.has(detailItem.id) ? " · NEW" : ""}
                 </div>
               ) : (
                 <div className="w-full max-w-[260px] mt-4">
@@ -608,7 +652,7 @@ export default function Profile() {
                     />
                   </div>
                   <p className="text-xs text-sage-500 mt-2">
-                    当前进度 {detailItem.progressLabel}
+                    {tr(`当前进度 ${detailItem.progressLabel}`, `Progress: ${detailItem.progressLabel}`)}
                   </p>
                 </div>
               )}
@@ -616,8 +660,8 @@ export default function Profile() {
 
             <p className="text-[11px] text-sage-300 text-center mt-5">
               {detailItem.unlocked
-                ? "这枚徽章记录了你在自然里的一段真实时光"
-                : "慢慢来，它会在合适的时候出现"}
+                ? tr("这枚徽章记录了你在自然里的一段真实时光", "This badge holds a real moment you spent in nature")
+                : tr("慢慢来，它会在合适的时候出现", "Take your time — it will appear when the moment is right")}
             </p>
           </div>
         </div>
@@ -625,19 +669,22 @@ export default function Profile() {
 
       {/* Research / user testing data */}
       <section className="card">
-        <h2 className="font-serif text-base text-sage-700 mb-2">用户测试数据</h2>
+        <h2 className="font-serif text-base text-sage-700 mb-2">{tr("用户测试数据", "User Testing Data")}</h2>
         <p className="text-xs text-sage-400 mb-3">
-          在获得测试者同意后，匿名记录本地使用行为（访问、识别、提示、问卷），仅用于设计研究，可随时导出或清空。
+          {tr(
+            "在获得测试者同意后，匿名记录本地使用行为（访问、识别、提示、问卷），仅用于设计研究，可随时导出或清空。",
+            "With testers' consent, anonymous local usage (visits, identifications, tips, surveys) is recorded — for design research only. Export or clear it anytime."
+          )}
         </p>
         <div className="flex items-center justify-between mb-3">
-          <p className="text-sm text-sage-700">记录使用数据</p>
+          <p className="text-sm text-sage-700">{tr("记录使用数据", "Record usage data")}</p>
           <button
             onClick={() => setConsent(!researchConsent)}
             className={cn(
               "w-11 h-6 rounded-full transition-colors relative",
               researchConsent ? "bg-sage-400" : "bg-cream-300"
             )}
-            aria-label="切换记录开关"
+            aria-label={tr("切换记录开关", "Toggle data recording")}
           >
             <span
               className={cn(
@@ -648,8 +695,8 @@ export default function Profile() {
           </button>
         </div>
         <div className="flex gap-3 text-sm text-sage-600 mb-3">
-          <span>行为事件 {researchEvents.length} 条</span>
-          <span>反馈问卷 {researchFeedback.length} 份</span>
+          <span>{tr(`行为事件 ${researchEvents.length} 条`, `${researchEvents.length} behavior events`)}</span>
+          <span>{tr(`反馈问卷 ${researchFeedback.length} 份`, `${researchFeedback.length} survey responses`)}</span>
         </div>
         <div className="flex gap-2">
           <button
@@ -658,7 +705,7 @@ export default function Profile() {
             disabled={researchEvents.length === 0}
           >
             <Download className="w-3.5 h-3.5" />
-            导出行为 CSV
+            {tr("导出行为 CSV", "Export behavior CSV")}
           </button>
           <button
             onClick={exportFeedbackCsv}
@@ -666,48 +713,51 @@ export default function Profile() {
             disabled={researchFeedback.length === 0}
           >
             <Download className="w-3.5 h-3.5" />
-            导出问卷 CSV
+            {tr("导出问卷 CSV", "Export survey CSV")}
           </button>
         </div>
         {(researchEvents.length > 0 || researchFeedback.length > 0) && (
           <button
             onClick={() => {
-              if (window.confirm("确定清空测试数据？此操作无法撤销。")) {
+              if (window.confirm(tr("确定清空测试数据？此操作无法撤销。", "Clear all test data? This cannot be undone."))) {
                 clearResearch();
               }
             }}
             className="btn-ghost w-full text-xs text-sage-400 mt-2"
           >
-            清空测试数据
+            {tr("清空测试数据", "Clear test data")}
           </button>
         )}
       </section>
 
       {/* Permission management */}
       <section className="card">
-        <h2 className="font-serif text-base text-sage-700 mb-3">权限管理</h2>
+        <h2 className="font-serif text-base text-sage-700 mb-3">{tr("权限管理", "Permissions")}</h2>
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <Navigation className="w-4 h-4 text-sage-400 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm text-sage-700">定位</p>
+                <p className="text-sm text-sage-700">{tr("定位", "Location")}</p>
                 <p className="text-xs text-sage-400">
-                  仅前台定位，不后台追踪 · 不开启也能手动选择公园
+                  {tr(
+                    "仅前台定位，不后台追踪 · 不开启也能手动选择公园",
+                    "Foreground location only, no background tracking · you can still choose a park manually"
+                  )}
                 </p>
               </div>
             </div>
             <span
               className={cn(
                 "text-xs flex-shrink-0",
-                locationStatus === "未开启"
+                locationState === "off"
                   ? "text-sage-400"
-                  : locationStatus === "演示"
+                  : locationState === "demo"
                   ? "text-honey-500"
                   : "text-sage-600"
               )}
             >
-              {locationLoading ? "定位中…" : locationStatus}
+              {locationLoading ? tr("定位中…", "Locating…") : locationStatus}
             </span>
           </div>
           {!locationRequested && (
@@ -717,18 +767,18 @@ export default function Profile() {
               disabled={locationLoading}
             >
               <Navigation className="w-4 h-4" />
-              开启定位
+              {tr("开启定位", "Turn on location")}
             </button>
           )}
           <div className="flex items-center justify-between pt-3 border-t border-sage-100">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <Camera className="w-4 h-4 text-sage-400 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm text-sage-700">相机</p>
-                <p className="text-xs text-sage-400">拍照识别植物时按需授权</p>
+                <p className="text-sm text-sage-700">{tr("相机", "Camera")}</p>
+                <p className="text-xs text-sage-400">{tr("拍照识别植物时按需授权", "Asked only when you photograph a plant")}</p>
               </div>
             </div>
-            <span className="text-xs text-sage-400 flex-shrink-0">按需</span>
+            <span className="text-xs text-sage-400 flex-shrink-0">{tr("按需", "On demand")}</span>
           </div>
         </div>
       </section>
@@ -736,8 +786,10 @@ export default function Profile() {
       {/* Demo mode */}
       <section className="card">
         <div className="flex items-center gap-2 mb-3">
-          <DemoBadge label="演示模式" />
-          <h2 className="font-serif text-base text-sage-700">以下能力使用演示数据</h2>
+          <DemoBadge label={tr("演示模式", "Demo mode")} />
+          <h2 className="font-serif text-base text-sage-700">
+            {tr("以下能力使用演示数据", "The following run on demo data")}
+          </h2>
         </div>
         <div className="space-y-2">
           {PENDING_REAL_SERVICES.map((service) => (
@@ -757,23 +809,29 @@ export default function Profile() {
           ))}
         </div>
         <p className="text-xs text-sage-400 mt-3 italic">
-          接入真实识别服务后，验证与奖励判定将交由服务端处理
+          {tr(
+            "接入真实识别服务后，验证与奖励判定将交由服务端处理",
+            "Once real identification services are connected, verification and rewards will be handled server-side"
+          )}
         </p>
       </section>
 
       {/* Data management */}
       <section className="card">
-        <h2 className="font-serif text-base text-sage-700 mb-3">数据管理</h2>
+        <h2 className="font-serif text-base text-sage-700 mb-3">{tr("数据管理", "Data")}</h2>
         <button
           onClick={handleDeleteData}
           disabled={deleting}
           className="btn-secondary w-full !bg-red-50 !text-red-600 hover:!bg-red-100"
         >
           <Trash2 className="w-4 h-4" />
-          {deleting ? "删除中…" : "删除所有个人记录"}
+          {deleting ? tr("删除中…", "Deleting…") : tr("删除所有个人记录", "Delete all personal records")}
         </button>
         <p className="text-xs text-sage-400 mt-2">
-          此操作无法撤销，包括探索记录、照片、访园日记和角色成长
+          {tr(
+            "此操作无法撤销，包括探索记录、照片、访园日记和角色成长",
+            "This cannot be undone — discoveries, photos, visit journals and buddy growth will all be removed"
+          )}
         </p>
       </section>
 
@@ -783,7 +841,7 @@ export default function Profile() {
           <Info className="w-4 h-4 text-sage-400" />
           <h2 className="font-display text-lg text-sage-800">Park Buddies</h2>
         </div>
-        <p className="text-sm text-sage-600">你不必刻意寻找自然，它一直都在</p>
+        <p className="text-sm text-sage-600">{tr("你不必刻意寻找自然，它一直都在", "You never have to seek out nature — it has always been here")}</p>
         <p className="text-xs text-sage-400 mt-2">V2.0 · Demo Version</p>
       </section>
     </div>

@@ -2,6 +2,8 @@
 // Determines whether a photo is likely a plant photo by analyzing image color distribution
 // This is not real AI plant identification, but a preliminary judgment based on color features
 
+import { currentLang } from "@/store/useLangStore";
+
 export interface ImageAnalysisResult {
   /** Green pixel ratio 0-1 */
   greenRatio: number;
@@ -42,7 +44,7 @@ export async function analyzeImage(blob: Blob): Promise<ImageAnalysisResult> {
       isTooDark: false,
       isTooBlurry: false,
       isLikelyPlant: false,
-      reason: "Unable to analyze image",
+      reason: currentLang() === "en" ? "Unable to analyze image" : "无法分析图片",
     };
   }
 
@@ -100,22 +102,34 @@ export async function analyzeImage(blob: Blob): Promise<ImageAnalysisResult> {
 
   if (isTooDark) {
     isLikelyPlant = false;
-    reason = "Photo is too dark, cannot see plant details";
+    reason = currentLang() === "en"
+      ? "Photo is too dark, cannot see plant details"
+      : "照片太暗，看不清植物细节";
   } else if (isTooBlurry) {
     isLikelyPlant = false;
-    reason = "Photo may be too blurry, try taking a clearer shot";
+    reason = currentLang() === "en"
+      ? "Photo may be too blurry, try taking a clearer shot"
+      : "照片可能太模糊，试着拍得更清楚一些";
   } else if (naturalRatio > 0.25) {
     isLikelyPlant = true;
-    reason = "Detected large amount of green and natural colors, very likely a plant photo";
+    reason = currentLang() === "en"
+      ? "Detected large amount of green and natural colors, very likely a plant photo"
+      : "检测到大量绿色与自然色彩，很可能是一张植物照片";
   } else if (greenRatio > 0.12) {
     isLikelyPlant = true;
-    reason = "Detected sufficient green, might be a plant photo";
+    reason = currentLang() === "en"
+      ? "Detected sufficient green, might be a plant photo"
+      : "检测到足够的绿色，可能是一张植物照片";
   } else if (skyRatio > 0.5) {
     isLikelyPlant = false;
-    reason = "Sky takes up too much, please get closer to the plant";
+    reason = currentLang() === "en"
+      ? "Sky takes up too much, please get closer to the plant"
+      : "天空占比太多，请靠近植物再拍";
   } else {
     isLikelyPlant = false;
-    reason = "Not enough plant feature colors detected, please aim at the plant";
+    reason = currentLang() === "en"
+      ? "Not enough plant feature colors detected, please aim at the plant"
+      : "没有检测到足够的植物特征色，请对准植物";
   }
 
   return {

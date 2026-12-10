@@ -22,6 +22,7 @@ import { useVisitStore } from "./useVisitStore";
 import { useResearchStore } from "./useResearchStore";
 import { useTipStore } from "./useTipStore";
 import { getItemProperty, rarityToItemType } from "../data/itemProperties";
+import { currentLang } from "./useLangStore";
 
 const STORAGE_KEY = "park-buddies-state";
 
@@ -91,10 +92,12 @@ function generateUserId(): string {
   return `user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-const DEFAULT_NICKNAMES = ["Park Walker", "Plant Observer", "Leaf Collector", "Nature Explorer", "Garden Gardener"];
+const DEFAULT_NICKNAMES_ZH = ["公园漫步者", "植物观察者", "拾叶人", "自然探索家", "花园园丁"];
+const DEFAULT_NICKNAMES_EN = ["Park Walker", "Plant Observer", "Leaf Collector", "Nature Explorer", "Garden Gardener"];
 
 function pickNickname(): string {
-  return DEFAULT_NICKNAMES[Math.floor(Math.random() * DEFAULT_NICKNAMES.length)];
+  const pool = currentLang() === "en" ? DEFAULT_NICKNAMES_EN : DEFAULT_NICKNAMES_ZH;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 // ===========================================================================
@@ -132,7 +135,9 @@ function deriveGameItem(plant: PlantDiscovery, themeColor: string): GameItem {
     id: plant.id,
     parkId: plant.parkId,
     name: plant.name,
-    description: plant.unlockReward || `Natural gift from ${plant.name}`,
+    description:
+      plant.unlockReward ||
+      (currentLang() === "en" ? `A natural gift from ${plant.name}` : `来自${plant.name}的自然礼物`),
     type: itemType,
     rarity: props.rarity,
     iconSvg: plant.itemIconSvg || plant.fullSvg,
@@ -688,16 +693,27 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   feedBuddy: (parkId, foodItemId) => {
+    const en = currentLang() === "en";
     const state = get();
     const char = state.characters.find((c) => c.parkId === parkId);
     if (!char) {
-      return { success: false, hungerDelta: 0, message: "伙伴还没解锁", remainingFood: 0 };
+      return {
+        success: false,
+        hungerDelta: 0,
+        message: en ? "Your buddy hasn't been unlocked yet" : "伙伴还没解锁",
+        remainingFood: 0,
+      };
     }
 
     // Check food inventory
     const stock = state.foodInventory[foodItemId] ?? 0;
     if (stock <= 0) {
-      return { success: false, hungerDelta: 0, message: "这种食物已经没有了", remainingFood: 0 };
+      return {
+        success: false,
+        hungerDelta: 0,
+        message: en ? "You've run out of this food" : "这种食物已经没有了",
+        remainingFood: 0,
+      };
     }
 
     // Get food properties
@@ -736,10 +752,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       foodInventory: newFoodInv,
     });
 
-    const foodName = plant?.name ?? "食物";
+    const foodName = plant?.name ?? (en ? "food" : "食物");
     const msg = newHunger >= 100
-      ? `${foodName}吃饱啦！饱食度已经满啦！`
-      : `${foodName}真好吃！饱食度 +${satiety}`;
+      ? en
+        ? `${foodName} was delicious — fullness is all topped up!`
+        : `${foodName}吃饱啦！饱食度已经满啦！`
+      : en
+        ? `${foodName} was so tasty! Fullness +${satiety}`
+        : `${foodName}真好吃！饱食度 +${satiety}`;
 
     return {
       success: true,

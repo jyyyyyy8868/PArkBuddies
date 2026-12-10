@@ -25,10 +25,12 @@ import { useTipStore, type TipRecord } from "@/store/useTipStore";
 import { useStepCounter } from "@/hooks/useStepCounter";
 import { savePhoto, getPhotoURL } from "@/services/photoStorage";
 import { getGrowthStage } from "@/lib/buddyGrowth";
-import { getDailyTip, getRandomTip, tipAction, NATURE_TIPS, type NatureTip, type TipAction } from "@/lib/natureTips";
+import { getDailyTip, getRandomTip, tipAction, tipText, NATURE_TIPS, type NatureTip, type TipAction } from "@/lib/natureTips";
 import { formatDuration, todayStr } from "@/lib/visitUtils";
 import { locationService } from "@/services/serviceFactory";
 import { cn } from "@/lib/utils";
+import { useTr, useLang, useParks } from "@/i18n";
+import LangToggle from "@/components/LangToggle";
 
 /** localStorage key for in-progress daily tip (surprise task) */
 const TIP_PROGRESS_KEY = "park-buddies-tip-progress";
@@ -42,6 +44,23 @@ const BUDDY_CHEERS = [
   "小小的发现，积攒起来就是大大的陪伴 💚",
 ];
 
+const BUDDY_CHEERS_EN = [
+  "I'd love to hear the story of every leaf you notice 🌿",
+  "Wow, you really went to look — that's how we meet ✨",
+  "Today you're a little closer to nature than yesterday 🌱",
+  "Thank you for taking in that view for me 🍃",
+  "Little discoveries add up into big companionship 💚",
+];
+
+/** English names for buddy growth stages (source of truth: lib/buddyGrowth) */
+const STAGE_NAME_EN: Record<string, string> = {
+  "小种子": "Little Seed",
+  "嫩芽": "Sprout",
+  "新叶": "New Leaf",
+  "绽放": "In Bloom",
+  "小树林": "Little Grove",
+};
+
 // ---------------------------------------------------------------------------
 // Recent discovery card (small thumbnail)
 // ---------------------------------------------------------------------------
@@ -49,7 +68,7 @@ function RecentDiscovery({ discoveryId }: { discoveryId: string }) {
   const discovery = useAppStore(
     (s) => s.discoveries.find((d) => d.id === discoveryId)
   );
-  const parks = useAppStore((s) => s.parks);
+  const parks = useParks();
   const [photoURL, setPhotoURL] = useState<string | null>(null);
 
   useEffect(() => {
@@ -96,7 +115,8 @@ function ParkSelectSheet({
   onClose: () => void;
   onStart: (parkId: string) => void;
 }) {
-  const parks = useAppStore((s) => s.parks);
+  const parks = useParks();
+  const tr = useTr();
   const userLocation = useAppStore((s) => s.userLocation);
   const locationLoading = useAppStore((s) => s.locationLoading);
   const requestLocation = useAppStore((s) => s.requestLocation);
@@ -117,17 +137,20 @@ function ParkSelectSheet({
       <div
         className="absolute inset-0 bg-black/30"
         onClick={onClose}
-        aria-label="关闭"
+        aria-label={tr("关闭", "Close")}
       />
       <div className="relative w-full max-w-[440px] bg-cream-100 rounded-t-3xl p-5 pb-8 animate-pop-in max-h-[75vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display text-xl text-sage-800">开始公园访问</h2>
-          <button onClick={onClose} aria-label="关闭" className="p-1 text-sage-400">
+          <h2 className="font-display text-xl text-sage-800">{tr("开始公园访问", "Start Park Visit")}</h2>
+          <button onClick={onClose} aria-label={tr("关闭", "Close")} className="p-1 text-sage-400">
             <X className="w-5 h-5" />
           </button>
         </div>
         <p className="text-xs text-sage-400 mb-4">
-          选择你所在的公园。不用刻意完成任务，散步、休息、发呆都算数。
+          {tr(
+            "选择你所在的公园。不用刻意完成任务，散步、休息、发呆都算数。",
+            "Pick the park you're in. Nothing to force — strolling, resting, daydreaming all count."
+          )}
         </p>
 
         {/* Location detection */}
@@ -138,14 +161,17 @@ function ParkSelectSheet({
             disabled={locationLoading}
           >
             <Navigation className="w-4 h-4" />
-            {locationLoading ? "定位中…" : "自动定位检测"}
+            {locationLoading ? tr("定位中…", "Locating…") : tr("自动定位检测", "Auto-detect location")}
           </button>
         </div>
         {userLocation && (
           <p className={cn("text-xs mb-4", detectedParkId ? "text-sage-600" : "text-honey-500")}>
             {detectedParkId
-              ? "📍 检测到你在公园附近，可一键开始"
-              : "当前位置不在公园范围内，也可以手动选择（或使用模拟定位）"}
+              ? tr("📍 检测到你在公园附近，可一键开始", "📍 You're near a park — one tap to begin")
+              : tr(
+                  "当前位置不在公园范围内，也可以手动选择（或使用模拟定位）",
+                  "You're outside park boundaries — you can still pick one manually (or use a simulated location)"
+                )}
           </p>
         )}
 
@@ -167,7 +193,7 @@ function ParkSelectSheet({
                 <p className="text-sm font-medium text-sage-800 truncate">
                   {park.name}
                   {detectedParkId === park.id && (
-                    <span className="ml-2 text-xs text-sage-500">（检测到附近）</span>
+                    <span className="ml-2 text-xs text-sage-500">{tr("（检测到附近）", "(detected nearby)")}</span>
                   )}
                 </p>
                 <p className="text-xs text-sage-400 truncate">{park.district}</p>
@@ -185,6 +211,7 @@ function ParkSelectSheet({
 // Tip record card (submitted daily tip task, shown in the collection strip)
 // ---------------------------------------------------------------------------
 function TipRecordCard({ record }: { record: TipRecord }) {
+  const tr = useTr();
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -208,7 +235,7 @@ function TipRecordCard({ record }: { record: TipRecord }) {
       {record.photoBlobId ? (
         <div className="w-20 h-20 rounded-xl overflow-hidden bg-cream-200 mb-1 mx-auto">
           {url ? (
-            <img src={url} alt="自然发现" className="w-full h-full object-cover" />
+            <img src={url} alt={tr("自然发现", "Nature discovery")} className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
               <Leaf className="w-5 h-5 text-sage-300" />
@@ -221,7 +248,7 @@ function TipRecordCard({ record }: { record: TipRecord }) {
             {record.kind === "walk" ? "🚶" : (tip?.icon ?? "🌿")}
           </span>
           {record.kind === "walk" && (
-            <span className="text-[10px] text-sage-600 mt-0.5">{record.steps ?? 0} 步</span>
+            <span className="text-[10px] text-sage-600 mt-0.5">{record.steps ?? 0} {tr("步", "steps")}</span>
           )}
         </div>
       )}
@@ -230,7 +257,7 @@ function TipRecordCard({ record }: { record: TipRecord }) {
       </p>
       {record.note && (
         <p className="text-[10px] text-sage-400 truncate text-center" title={record.note}>
-          “{record.note}”
+          {tr(`“${record.note}”`, `"${record.note}"`)}
         </p>
       )}
     </div>
@@ -242,8 +269,10 @@ function TipRecordCard({ record }: { record: TipRecord }) {
 // ---------------------------------------------------------------------------
 export default function Home() {
   const navigate = useNavigate();
+  const tr = useTr();
+  const lang = useLang();
   const user = useAppStore((s) => s.user);
-  const parks = useAppStore((s) => s.parks);
+  const parks = useParks();
   const discoveries = useAppStore((s) => s.discoveries);
   const growthPoints = useAppStore((s) => s.growthPoints);
   const addGrowth = useAppStore((s) => s.addGrowth);
@@ -385,8 +414,8 @@ export default function Home() {
     if (parkId) {
       addGrowth(parkId, total);
     }
-    const line =
-      BUDDY_CHEERS[Math.floor(Math.random() * BUDDY_CHEERS.length)];
+    const cheers = lang === "en" ? BUDDY_CHEERS_EN : BUDDY_CHEERS;
+    const line = cheers[Math.floor(Math.random() * cheers.length)];
     addTipRecord({
       tipId: tip.id,
       kind,
@@ -463,10 +492,10 @@ export default function Home() {
 
   const greeting = (() => {
     const h = new Date().getHours();
-    if (h < 6) return "夜深了";
-    if (h < 12) return "早上好";
-    if (h < 18) return "下午好";
-    return "晚上好";
+    if (h < 6) return tr("夜深了", "It's late at night");
+    if (h < 12) return tr("早上好", "Good morning");
+    if (h < 18) return tr("下午好", "Good afternoon");
+    return tr("晚上好", "Good evening");
   })();
 
   return (
@@ -474,11 +503,14 @@ export default function Home() {
       {/* Header */}
       <header>
         <p className="text-sm text-sage-500">
-          {greeting}，{user.nickname || "朋友"} 👋
+          {greeting}{tr("，", ", ")}{user.nickname || tr("朋友", "friend")} 👋
         </p>
-        <h1 className="font-display text-3xl text-sage-800 mt-0.5">
-          今天也去自然里坐坐吧
-        </h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="font-display text-3xl text-sage-800 mt-0.5">
+            {tr("今天也去自然里坐坐吧", "Let's sit in nature again today")}
+          </h1>
+          <LangToggle className="mt-1.5 flex-shrink-0" />
+        </div>
         <p className="text-xs text-sage-400 mt-1 italic">
           You don't have to look for nature to discover it.
         </p>
@@ -496,12 +528,14 @@ export default function Home() {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <p className="font-medium text-sage-800">
-                你的 ParkBuddy · {growth.stage.name}
+                {tr("你的 ParkBuddy", "Your ParkBuddy")} · {tr(growth.stage.name, STAGE_NAME_EN[growth.stage.name] ?? growth.stage.name)}
               </p>
             </div>
             <p className="text-xs text-sage-400 mt-0.5 truncate">
-              {buddyPark ? `来自 ${buddyPark.name}` : "去公园开始你们的第一次相遇"}
-              {active && ` · 正在陪伴中`}
+              {buddyPark
+                ? tr(`来自 ${buddyPark.name}`, `From ${buddyPark.name}`)
+                : tr("去公园开始你们的第一次相遇", "Visit a park to start your first meeting")}
+              {active && ` · ${tr("正在陪伴中", "keeping you company now")}`}
             </p>
             <div className="mt-2">
               <div className="h-2 rounded-full bg-sage-50 overflow-hidden">
@@ -512,8 +546,14 @@ export default function Home() {
               </div>
               <p className="text-[10px] text-sage-400 mt-1">
                 {growth.next
-                  ? `再积累 ${growth.pointsToNext} 点成长 → ${growth.next.name} ${growth.next.icon}`
-                  : "已到最终阶段，谢谢你带它走过这么多自然"}
+                  ? tr(
+                      `再积累 ${growth.pointsToNext} 点成长 → ${growth.next.name} ${growth.next.icon}`,
+                      `Collect ${growth.pointsToNext} more points → ${tr(growth.next.name, STAGE_NAME_EN[growth.next.name] ?? growth.next.name)} ${growth.next.icon}`
+                    )
+                  : tr(
+                      "已到最终阶段，谢谢你带它走过这么多自然",
+                      "It has reached its final stage — thank you for walking through so much nature together"
+                    )}
               </p>
             </div>
           </div>
@@ -528,10 +568,16 @@ export default function Home() {
             <Footprints className="w-6 h-6 flex-shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium">
-                正在 {parks.find((p) => p.id === active.parkId)?.name ?? "公园"} 记录访问
+                {tr(
+                  `正在 ${parks.find((p) => p.id === active.parkId)?.name ?? "公园"} 记录访问`,
+                  `Recording your visit at ${parks.find((p) => p.id === active.parkId)?.name ?? "a park"}`
+                )}
               </p>
               <p className="text-xs text-white/70 mt-0.5">
-                底部的绿色状态栏可以暂停或结束 · 自由散步，不用看手机
+                {tr(
+                  "底部的绿色状态栏可以暂停或结束 · 自由散步，不用看手机",
+                  "Use the green bar below to pause or end · walk freely, no need to watch your phone"
+                )}
               </p>
             </div>
           </div>
@@ -542,14 +588,14 @@ export default function Home() {
           className="btn-primary w-full !py-4 text-base"
         >
           <MapPin className="w-5 h-5" />
-          开始公园访问
+          {tr("开始公园访问", "Start Park Visit")}
         </button>
       )}
 
       {/* Today's nature experience */}
       <section className="card">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-serif text-lg text-sage-700">今日自然体验</h2>
+          <h2 className="font-serif text-lg text-sage-700">{tr("今日自然体验", "Today in Nature")}</h2>
           <span className="text-xs text-sage-400">
             <Timer className="w-3 h-3 inline mr-0.5" />
             {active
@@ -566,8 +612,8 @@ export default function Home() {
             <div className="flex items-start gap-3">
               <span className="text-2xl flex-shrink-0">{tip.icon}</span>
               <div className="flex-1 min-w-0">
-                <p className="text-xs text-sage-400 mb-1">今天的自然小发现（可选）</p>
-                <p className="text-sm text-sage-700">{tip.text}</p>
+                <p className="text-xs text-sage-400 mb-1">{tr("今天的自然小发现（可选）", "Today's little nature discovery (optional)")}</p>
+                <p className="text-sm text-sage-700">{tipText(tip, lang)}</p>
               </div>
             </div>
             <div className="flex gap-2 mt-3">
@@ -576,7 +622,7 @@ export default function Home() {
                 className="btn-primary !py-2 text-xs flex-1"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                好的，去看看
+                {tr("好的，去看看", "Sure, let's take a look")}
               </button>
               <button
                 onClick={() => {
@@ -587,12 +633,12 @@ export default function Home() {
                 className="btn-ghost !py-2 text-xs"
               >
                 <RefreshCcw className="w-3.5 h-3.5" />
-                换一个
+                {tr("换一个", "Another one")}
               </button>
               <button
                 onClick={handleSkipTip}
                 className="btn-ghost !py-2 text-xs text-sage-400"
-                aria-label="跳过提示"
+                aria-label={tr("跳过提示", "Skip tip")}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -606,11 +652,11 @@ export default function Home() {
               <span className="text-2xl flex-shrink-0 animate-breathe">{tip.icon}</span>
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-honey-500 mb-1">
-                  {tipKind === "walk" && "散步任务 · 完成后有小小惊喜 🎁"}
-                  {tipKind === "photo" && "拍照任务 · 完成后有小小惊喜 🎁"}
-                  {tipKind === "notice" && "发现中 · 完成后有小小惊喜 🎁"}
+                  {tipKind === "walk" && tr("散步任务 · 完成后有小小惊喜 🎁", "Walk task · a little surprise when you finish 🎁")}
+                  {tipKind === "photo" && tr("拍照任务 · 完成后有小小惊喜 🎁", "Photo task · a little surprise when you finish 🎁")}
+                  {tipKind === "notice" && tr("发现中 · 完成后有小小惊喜 🎁", "Noticing · a little surprise when you finish 🎁")}
                 </p>
-                <p className="text-sm text-sage-700">{tip.text}</p>
+                <p className="text-sm text-sage-700">{tipText(tip, lang)}</p>
               </div>
             </div>
 
@@ -620,7 +666,7 @@ export default function Home() {
                 <p className="font-display text-4xl text-sage-800">
                   {stepCounter.steps}
                   <span className="text-sm text-sage-400 font-sans">
-                    {" "}/ {tip.targetSteps ?? 200} 步
+                    {" "}/ {tip.targetSteps ?? 200} {tr("步", "steps")}
                   </span>
                 </p>
                 <div className="h-2 rounded-full bg-white/60 overflow-hidden mt-2 max-w-[220px] mx-auto">
@@ -634,7 +680,7 @@ export default function Home() {
                 {stepCounter.counting ? (
                   <p className="text-[11px] text-sage-500 mt-2 flex items-center justify-center gap-1">
                     <Footprints className="w-3.5 h-3.5" />
-                    正在记录步数…把手机带在身上，自由去散步
+                    {tr("正在记录步数…把手机带在身上，自由去散步", "Counting your steps… keep your phone with you and wander freely")}
                   </p>
                 ) : (
                   <button
@@ -642,12 +688,15 @@ export default function Home() {
                     className="btn-primary !py-2 text-xs w-full mt-3"
                   >
                     <Footprints className="w-3.5 h-3.5" />
-                    {stepCounter.motionAvailable === false ? "再试一次计步" : "开始记录步数"}
+                    {stepCounter.motionAvailable === false ? tr("再试一次计步", "Try counting again") : tr("开始记录步数", "Start counting steps")}
                   </button>
                 )}
                 {stepCounter.motionAvailable === false && (
                   <p className="text-[10px] text-honey-500 mt-2">
-                    当前设备不支持自动计步，可以直接标记完成
+                    {tr(
+                      "当前设备不支持自动计步，可以直接标记完成",
+                      "Automatic step counting isn't supported here — you can simply mark it done"
+                    )}
                   </p>
                 )}
               </div>
@@ -658,7 +707,7 @@ export default function Home() {
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="写一两句此刻的感受…（可选）"
+                placeholder={tr("写一两句此刻的感受…（可选）", "Write a line or two about this moment… (optional)")}
                 rows={2}
                 maxLength={120}
                 className="w-full rounded-xl border border-honey-300/60 bg-white/70 px-3 py-2 text-xs text-sage-700 placeholder:text-sage-300 focus:outline-none focus:border-honey-400 resize-none"
@@ -687,7 +736,7 @@ export default function Home() {
               {photoURL && (
                 <img
                   src={photoURL}
-                  alt="自然发现"
+                  alt={tr("自然发现", "Nature discovery")}
                   className="w-28 h-28 rounded-2xl object-cover mx-auto mt-1 shadow-card"
                 />
               )}
@@ -697,14 +746,17 @@ export default function Home() {
               >
                 <Camera className="w-3.5 h-3.5" />
                 {photoURL
-                  ? "重拍一张"
+                  ? tr("重拍一张", "Retake a photo")
                   : tipKind === "photo"
-                    ? "拍一张照片"
-                    : "📷 拍张照片收进收藏（可选）"}
+                    ? tr("拍一张照片", "Take a photo")
+                    : tr("📷 拍张照片收进收藏（可选）", "📷 Snap a photo to keep (optional)")}
               </button>
               {tipKind !== "photo" && !photoURL && (
                 <p className="text-[10px] text-sage-400 text-center mt-1.5">
-                  想留住这一刻就拍一张，不想拍直接提交也可以
+                  {tr(
+                    "想留住这一刻就拍一张，不想拍直接提交也可以",
+                    "Snap one to keep the moment, or submit without a photo — both are fine"
+                  )}
                 </p>
               )}
             </div>
@@ -717,7 +769,7 @@ export default function Home() {
                   className="btn-primary !py-2.5 text-xs w-full mt-3"
                 >
                   <Gift className="w-3.5 h-3.5" />
-                  标记完成，领取惊喜
+                  {tr("标记完成，领取惊喜", "Mark done & claim a surprise")}
                 </button>
               ) : (
                 <button
@@ -726,7 +778,7 @@ export default function Home() {
                   className="btn-primary !py-2.5 text-xs w-full mt-3 disabled:opacity-50"
                 >
                   <Gift className="w-3.5 h-3.5" />
-                  提交步数，领取惊喜
+                  {tr("提交步数，领取惊喜", "Submit steps & claim a surprise")}
                 </button>
               )
             ) : tipKind === "photo" ? (
@@ -736,7 +788,7 @@ export default function Home() {
                 className="btn-primary !py-2.5 text-xs w-full mt-3 disabled:opacity-50"
               >
                 <Gift className="w-3.5 h-3.5" />
-                提交照片，领取惊喜
+                {tr("提交照片，领取惊喜", "Submit photo & claim a surprise")}
               </button>
             ) : (
               <button
@@ -744,7 +796,7 @@ export default function Home() {
                 className="btn-primary !py-2.5 text-xs w-full mt-3"
               >
                 <Gift className="w-3.5 h-3.5" />
-                我发现了！领取惊喜
+                {tr("我发现了！领取惊喜", "I spotted it! Claim a surprise")}
               </button>
             )}
             <div className="flex gap-2 mt-3">
@@ -753,13 +805,13 @@ export default function Home() {
                 className="btn-secondary !py-1.5 text-[11px] flex-1"
               >
                 <RefreshCcw className="w-3 h-3" />
-                换一题
+                {tr("换一题", "Swap task")}
               </button>
               <button
                 onClick={handleSkipTip}
                 className="btn-ghost !py-1.5 text-[11px] text-sage-400"
               >
-                先跳过
+                {tr("先跳过", "Skip for now")}
               </button>
             </div>
           </div>
@@ -767,7 +819,10 @@ export default function Home() {
 
         {tipPhase === "done" && (
           <p className="text-xs text-sage-400 text-center py-2">
-            🌿 今天的小发现已收进收藏，慢慢散步就好
+            {tr(
+              "🌿 今天的小发现已收进收藏，慢慢散步就好",
+              "🌿 Today's little discovery is saved to your collection — just keep strolling"
+            )}
           </p>
         )}
       </section>
@@ -781,8 +836,8 @@ export default function Home() {
           🌿
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-sage-800">和自然伙伴聊聊</p>
-          <p className="text-xs text-sage-400">有问题随时问，或者单纯想找人说说也行</p>
+          <p className="text-sm font-medium text-sage-800">{tr("和自然伙伴聊聊", "Chat with your nature buddy")}</p>
+          <p className="text-xs text-sage-400">{tr("有问题随时问，或者单纯想找人说说也行", "Ask anything anytime, or just talk when you feel like it")}</p>
         </div>
         <MessageCircle className="w-4 h-4 text-sage-400 flex-shrink-0" />
       </button>
@@ -793,12 +848,12 @@ export default function Home() {
       {tipRecords.length > 0 && (
         <section>
           <div className="flex items-center justify-between mb-2">
-            <h2 className="font-serif text-lg text-sage-700">自然小收藏</h2>
+            <h2 className="font-serif text-lg text-sage-700">{tr("自然小收藏", "Little Nature Finds")}</h2>
             <button
               onClick={() => navigate("/collection")}
               className="text-xs text-sage-400 flex items-center"
             >
-              全部收藏
+              {tr("全部收藏", "View all")}
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -822,26 +877,29 @@ export default function Home() {
           />
           <div className="relative w-full max-w-[340px] bg-cream-100 rounded-3xl p-6 text-center shadow-soft animate-pop-in">
             <div className="text-5xl mb-2 animate-breathe">{tip.icon}</div>
-            <p className="text-xs text-honey-500 font-medium mb-1">✨ 小惊喜 ✨</p>
+            <p className="text-xs text-honey-500 font-medium mb-1">{tr("✨ 小惊喜 ✨", "✨ A little surprise ✨")}</p>
             <h3 className="font-display text-2xl text-sage-800">
-              +{surprise.total} 成长点
+              +{surprise.total} {tr("成长点", "growth points")}
             </h3>
             {surprise.bonus > 0 && (
               <p className="text-xs text-honey-500 mt-1">
-                包含惊喜加成 +{surprise.bonus} 🎉
+                {tr(`包含惊喜加成 +${surprise.bonus} 🎉`, `Includes a bonus +${surprise.bonus} 🎉`)}
               </p>
             )}
             <p className="text-sm text-sage-600 mt-3 leading-relaxed">
               {surprise.line}
             </p>
             <p className="text-[11px] text-sage-400 mt-2">
-              已计入 {parks.find((p) => p.id === (active?.parkId ?? buddyParkId))?.name ?? "你的公园"} 的 ParkBuddy
+              {tr(
+                `已计入 ${parks.find((p) => p.id === (active?.parkId ?? buddyParkId))?.name ?? "你的公园"} 的 ParkBuddy`,
+                `Added to the ParkBuddy at ${parks.find((p) => p.id === (active?.parkId ?? buddyParkId))?.name ?? "your park"}`
+              )}
             </p>
             <button
               onClick={() => setSurprise(null)}
               className="btn-primary w-full !py-2.5 text-sm mt-4"
             >
-              继续散步
+              {tr("继续散步", "Keep strolling")}
             </button>
           </div>
         </div>
@@ -850,12 +908,12 @@ export default function Home() {
       {/* Recent discoveries */}
       <section>
         <div className="flex items-center justify-between mb-2">
-          <h2 className="font-serif text-lg text-sage-700">最近的探索</h2>
+          <h2 className="font-serif text-lg text-sage-700">{tr("最近的探索", "Recent Explorations")}</h2>
           <button
             onClick={() => navigate("/journal")}
             className="text-xs text-sage-400 flex items-center"
           >
-            全部日记
+            {tr("全部日记", "All journal")}
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -870,9 +928,12 @@ export default function Home() {
             onClick={() => navigate("/explore")}
             className="card w-full text-left active:scale-[0.99] transition-transform"
           >
-            <p className="text-sm text-sage-600">还没有探索记录</p>
+            <p className="text-sm text-sage-600">{tr("还没有探索记录", "No explorations yet")}</p>
             <p className="text-xs text-sage-400 mt-0.5">
-              散步时随手拍一张植物照片，就会出现在这里（完全可选）
+              {tr(
+                "散步时随手拍一张植物照片，就会出现在这里（完全可选）",
+                "Snap a plant photo on a stroll and it'll appear here (totally optional)"
+              )}
             </p>
           </button>
         )}

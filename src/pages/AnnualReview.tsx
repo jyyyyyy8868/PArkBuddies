@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Sparkles, Leaf } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { useVisitStore } from "@/store/useVisitStore";
+import { useTr, useLang, useParks } from "@/i18n";
 import { getGrowthStage } from "@/lib/buddyGrowth";
 import { formatDuration } from "@/lib/visitUtils";
 import { generateAnnualReviewImage } from "@/lib/annualImage";
@@ -27,8 +28,9 @@ interface ReviewData {
 function useReviewData(): ReviewData {
   const visits = useVisitStore((s) => s.visits);
   const discoveries = useAppStore((s) => s.discoveries);
-  const parks = useAppStore((s) => s.parks);
+  const parks = useParks();
   const growthPoints = useAppStore((s) => s.growthPoints);
+  const lang = useLang();
 
   return useMemo(() => {
     const totalSeconds = visits.reduce((sum, v) => sum + v.durationSeconds, 0);
@@ -53,7 +55,9 @@ function useReviewData(): ReviewData {
       ? parks.find((p) => p.id === withPhoto.parkId)?.name
       : null;
     const memoryText = withPhoto
-      ? `${formatDuration(withPhoto.durationSeconds)}的${memoryPark ?? "公园"}时光`
+      ? lang === "en"
+        ? `${formatDuration(withPhoto.durationSeconds)} at ${memoryPark ?? "the park"}`
+        : `${formatDuration(withPhoto.durationSeconds)}的${memoryPark ?? "公园"}时光`
       : "";
 
     // Buddy growth: max stage across parks
@@ -80,11 +84,12 @@ function useReviewData(): ReviewData {
       buddyStageName: growth.stage.name,
       buddyIcon: growth.stage.icon,
     };
-  }, [visits, discoveries, parks, growthPoints]);
+  }, [visits, discoveries, parks, growthPoints, lang]);
 }
 
 export default function AnnualReview() {
   const navigate = useNavigate();
+  const tr = useTr();
   const data = useReviewData();
   const year = String(new Date().getFullYear());
   const nickname = useAppStore((s) => s.user.nickname);
@@ -114,41 +119,41 @@ export default function AnnualReview() {
     ? [
         {
           icon: "🌿",
-          title: "今年，你在自然中度过了",
+          title: tr("今年，你在自然中度过了", "This year, you spent this much time in nature"),
           value: formatDuration(data.totalSeconds),
-          sub: "每一次散步、发呆和休息都算数",
+          sub: tr("每一次散步、发呆和休息都算数", "Every stroll, daydream, and rest counts"),
         },
         {
           icon: "🚶",
-          title: "你一共到访了公园",
-          value: `${data.totalVisits} 次`,
-          sub: `探索了 ${data.parkCount} 个不同的公园`,
+          title: tr("你一共到访了公园", "You visited the park"),
+          value: tr(`${data.totalVisits} 次`, `${data.totalVisits} visits`),
+          sub: tr(`探索了 ${data.parkCount} 个不同的公园`, `Explored ${data.parkCount} different parks`),
         },
         {
           icon: "⭐",
-          title: "你最常去的公园",
+          title: tr("你最常去的公园", "Your most-visited park"),
           value: data.topParkName || "—",
-          sub: data.topParkName ? "它是你今年的自然据点" : "",
+          sub: data.topParkName ? tr("它是你今年的自然据点", "It was your home base in nature this year") : "",
         },
         {
           icon: "🔍",
-          title: "你发现了",
-          value: `${data.plantCount} 种植物`,
-          sub: data.plantCount > 0 ? "它们已经成为你的图鉴收藏" : "",
+          title: tr("你发现了", "You discovered"),
+          value: tr(`${data.plantCount} 种植物`, `${data.plantCount} plants`),
+          sub: data.plantCount > 0 ? tr("它们已经成为你的图鉴收藏", "They've joined your field-guide collection") : "",
         },
         {
           icon: data.memoryText ? "✨" : "☁️",
-          title: "最值得纪念的瞬间",
-          value: data.memoryText || "还在路上",
+          title: tr("最值得纪念的瞬间", "The most memorable moment"),
+          value: data.memoryText || tr("还在路上", "Still to come"),
           sub: data.memoryText
             ? undefined
-            : "下次访问时拍张照片，这里就会留下你的回忆",
+            : tr("下次访问时拍张照片，这里就会留下你的回忆", "Take a photo on your next visit and a memory will appear here"),
         },
         {
           icon: data.buddyIcon,
-          title: "ParkBuddy 陪你成长为了",
-          value: `「${data.buddyStageName}」`,
-          sub: "没有惩罚，只有陪伴",
+          title: tr("ParkBuddy 陪你成长为了", "ParkBuddy has grown with you into"),
+          value: tr(`「${data.buddyStageName}」`, data.buddyStageName),
+          sub: tr("没有惩罚，只有陪伴", "No penalties — only companionship"),
         },
       ]
     : [];
@@ -166,7 +171,7 @@ export default function AnnualReview() {
         memoryText: data.memoryText,
         buddyStageName: data.buddyStageName,
         buddyIcon: data.buddyIcon,
-        nickname: nickname || "ParkBuddies 用户",
+        nickname: nickname || tr("ParkBuddies 用户", "a ParkBuddies friend"),
       });
       if (dataUrl) {
         const a = document.createElement("a");
@@ -188,10 +193,10 @@ export default function AnnualReview() {
           className="flex items-center gap-0.5 text-sage-600 text-sm"
         >
           <ChevronLeft className="w-5 h-5" />
-          日记
+          {tr("日记", "Journal")}
         </button>
         <span className="text-sm text-sage-300">·</span>
-        <span className="text-sm text-sage-500">{year} 年度回顾</span>
+        <span className="text-sm text-sage-500">{tr(`${year} 年度回顾`, `${year} Annual Review`)}</span>
       </header>
 
       {!hasData ? (
@@ -199,12 +204,12 @@ export default function AnnualReview() {
           <div className="w-16 h-16 rounded-full bg-sage-100 flex items-center justify-center mb-3">
             <Leaf className="w-8 h-8 text-sage-400" />
           </div>
-          <p className="text-sage-600 mb-1">{year} 年的自然故事还没开始</p>
+          <p className="text-sage-600 mb-1">{tr(`${year} 年的自然故事还没开始`, `Your ${year} nature story hasn't started yet`)}</p>
           <p className="text-sm text-sage-400 mb-6 max-w-xs">
-            完成一次公园访问后，这里会为你生成属于你的年度回顾
+            {tr("完成一次公园访问后，这里会为你生成属于你的年度回顾", "After your first park visit, your own annual review will appear here")}
           </p>
           <button onClick={() => navigate("/home")} className="btn-primary">
-            去开始一次访问
+            {tr("去开始一次访问", "Start a visit")}
           </button>
         </div>
       ) : (
@@ -221,7 +226,7 @@ export default function AnnualReview() {
             )}
             {slides[slide].icon === "✨" && memoryURL && (
               <div className="w-48 h-48 rounded-2xl overflow-hidden mt-4">
-                <img src={memoryURL} alt="纪念瞬间" className="w-full h-full object-cover" />
+                <img src={memoryURL} alt={tr("纪念瞬间", "A memorable moment")} className="w-full h-full object-cover" />
               </div>
             )}
           </div>
@@ -232,7 +237,7 @@ export default function AnnualReview() {
               onClick={() => setSlide((s) => Math.max(0, s - 1))}
               disabled={slide === 0}
               className="btn-ghost !px-3 disabled:opacity-30"
-              aria-label="上一张"
+              aria-label={tr("上一张", "Previous slide")}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -251,7 +256,7 @@ export default function AnnualReview() {
               onClick={() => setSlide((s) => Math.min(slides.length - 1, s + 1))}
               disabled={slide === slides.length - 1}
               className="btn-ghost !px-3 disabled:opacity-30"
-              aria-label="下一张"
+              aria-label={tr("下一张", "Next slide")}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -264,11 +269,11 @@ export default function AnnualReview() {
             className="btn-primary w-full"
           >
             <Download className="w-4 h-4" />
-            {generating ? "生成中…" : "生成并保存回顾图片"}
+            {generating ? tr("生成中…", "Generating…") : tr("生成并保存回顾图片", "Create & save your review image")}
           </button>
           <p className="text-xs text-sage-400 text-center mt-2 flex items-center justify-center gap-1">
             <Sparkles className="w-3 h-3" />
-            一张可以保存或分享的 {year} 自然回顾海报
+            {tr(`一张可以保存或分享的 ${year} 自然回顾海报`, `A ${year} nature review poster to save or share`)}
           </p>
         </>
       )}

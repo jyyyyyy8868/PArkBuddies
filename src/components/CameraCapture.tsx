@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Camera, Upload, Loader2 } from "lucide-react";
 import { useCamera, processUploadedImage } from "@/hooks/useCamera";
+import { useTr } from "@/i18n";
 
 type Camera = ReturnType<typeof useCamera>;
 
@@ -18,6 +19,7 @@ export default function CameraCapture({
   themeColor,
 }: CameraCaptureProps) {
   const { status, videoRef, error, startCamera, capture, stopCamera } = camera;
+  const tr = useTr();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Auto-start camera
@@ -58,7 +60,10 @@ export default function CameraCapture({
     <div className="space-y-3">
       {/* Capture hint */}
       <p className="text-sm text-sage-500 text-center text-balance">
-        Capture leaves or flowers clearly, try to center the plant in the frame
+        {tr(
+          "把叶片或花朵拍清楚，尽量让植物居中",
+          "Capture leaves or flowers clearly, try to center the plant in the frame"
+        )}
       </p>
 
       {/* Camera preview / error prompt */}
@@ -87,7 +92,7 @@ export default function CameraCapture({
         {status === "starting" && (
           <div className="text-white/80 text-sm flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" />
-            Starting camera...
+            {tr("正在启动相机…", "Starting camera…")}
           </div>
         )}
 
@@ -100,7 +105,7 @@ export default function CameraCapture({
               className="btn-secondary text-sm"
             >
               <Upload className="w-4 h-4" />
-              Upload from Album
+              {tr("从相册上传", "Upload from Album")}
             </button>
           </div>
         )}
@@ -122,7 +127,7 @@ export default function CameraCapture({
             onClick={handleCapture}
             className="w-16 h-16 rounded-full bg-white border-4 shadow-soft active:scale-95 transition-transform flex items-center justify-center"
             style={{ borderColor: themeColor }}
-            aria-label="Capture"
+            aria-label={tr("拍照", "Capture")}
           >
             <Camera className="w-6 h-6 text-sage-700" />
           </button>
@@ -132,7 +137,7 @@ export default function CameraCapture({
           className="btn-secondary text-sm"
         >
           <Upload className="w-4 h-4" />
-          Upload from Album
+          {tr("从相册上传", "Upload from Album")}
         </button>
       </div>
     </div>

@@ -4,6 +4,7 @@
 
 import type { LocationService } from "./interfaces";
 import type { LocationResult, Park } from "../models/types";
+import { currentLang } from "@/store/useLangStore";
 
 // Demo coordinates within Gongqing Forest Park (Nenjiang Road, Yangpu District)
 const DEMO_LNG = 121.527;
@@ -38,7 +39,10 @@ export class DemoLocationService implements LocationService {
 
   private getBrowserLocation(): Promise<{ lng: number; lat: number; accuracy: number }> {
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Location timeout")), 8000);
+      const timeout = setTimeout(
+        () => reject(new Error(currentLang() === "en" ? "Location timeout" : "定位超时")),
+        8000
+      );
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           clearTimeout(timeout);

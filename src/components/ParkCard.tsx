@@ -86,7 +86,7 @@ export default function ParkCard({ park }: ParkCardProps) {
         )}
       </div>
 
-      {park.dataSource.includes("演示") && (
+      {(park.dataSource.includes("演示") || park.dataSource.toLowerCase().includes("demo")) && (
         <DemoBadge className="absolute top-2 right-2" />
       )}
     </button>

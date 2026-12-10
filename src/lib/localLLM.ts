@@ -3,14 +3,30 @@
 // no API key, no rate limits. Optional — the chat falls back to the free cloud
 // AI and the offline companion when this is not downloaded.
 import type { ChatMessage } from "./buddyChat";
-import { SYSTEM_PROMPT } from "./buddyChat";
+import { systemPrompt } from "./buddyChat";
+import { currentLang } from "@/store/useLangStore";
 
 export const LOCAL_LLM_KEY = "park-buddies-local-llm";
 
 export const LOCAL_MODELS = [
-  { id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", label: "轻量版 · 约 500MB，下载快", size: "约 500MB" },
-  { id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", label: "标准版 · 约 1GB，更聪明", size: "约 1GB" },
+  {
+    id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+    label: "轻量版 · 约 500MB，下载快",
+    labelEn: "Lite · ~500MB, quick download",
+    size: "约 500MB",
+  },
+  {
+    id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+    label: "标准版 · 约 1GB，更聪明",
+    labelEn: "Standard · ~1GB, smarter",
+    size: "约 1GB",
+  },
 ];
+
+/** Lang-aware display label for a local model option */
+export function localModelLabel(m: (typeof LOCAL_MODELS)[number]): string {
+  return currentLang() === "en" ? m.labelEn : m.label;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let engine: any = null;
@@ -57,7 +73,10 @@ export async function ensureEngine(
     const webllm = await import("@mlc-ai/web-llm");
     const eng = await webllm.CreateMLCEngine(modelId, {
       initProgressCallback: (report: { text?: string; progress?: number }) => {
-        onProgress?.(report.text ?? "加载中…", Math.round((report.progress ?? 0) * 100));
+        onProgress?.(
+          report.text ?? (currentLang() === "en" ? "Loading…" : "加载中…"),
+          Math.round((report.progress ?? 0) * 100)
+        );
       },
     });
     engine = eng;
@@ -101,7 +120,7 @@ export async function localReply(history: ChatMessage[]): Promise<string> {
   const eng = engine;
   if (!eng) throw new Error("local model not ready");
   const messages = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: systemPrompt() },
     ...history
       .filter((m) => m.role !== "note")
       .slice(-10)

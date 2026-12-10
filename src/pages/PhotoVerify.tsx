@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
+import { useTr, useParkById } from "@/i18n";
 import { useResearchStore } from "@/store/useResearchStore";
 import { useCamera } from "@/hooks/useCamera";
 import { plantIdentificationService } from "@/services/serviceFactory";
@@ -32,7 +33,8 @@ type VerifyStatus =
 export default function PhotoVerify() {
   const { parkId = "", plantId = "" } = useParams();
   const navigate = useNavigate();
-  const park = useAppStore((s) => s.parks.find((p) => p.id === parkId));
+  const tr = useTr();
+  const park = useParkById(parkId);
   const plant = park?.plants.find((p) => p.id === plantId);
   const userLocation = useAppStore((s) => s.userLocation);
   const isPlantDiscovered = useAppStore((s) => s.isPlantDiscovered);
@@ -68,9 +70,11 @@ export default function PhotoVerify() {
   if (!park || !plant) {
     return (
       <div className="animate-fade-in px-4 pt-4 flex flex-col items-center gap-4">
-        <p className="text-center text-sage-500 py-12">Plant not found</p>
+        <p className="text-center text-sage-500 py-12">
+          {tr("没有找到这种植物", "Plant not found")}
+        </p>
         <Link to="/explore" className="btn-secondary">
-          Back to Explore
+          {tr("回到探索", "Back to Explore")}
         </Link>
       </div>
     );
@@ -121,7 +125,7 @@ export default function PhotoVerify() {
       );
       finishSubmit(result, blobId);
     } catch (e) {
-      setError((e as Error).message || "Network error, please retry");
+      setError((e as Error).message || tr("网络出了点问题，请再试一次", "Network error, please retry"));
       setVerifyStatus("networkError");
     }
   };
@@ -136,7 +140,7 @@ export default function PhotoVerify() {
       const result = await demoIdentifySuccess(photoBlob, parkId, plantId);
       finishSubmit(result, blobId);
     } catch (e) {
-      setError((e as Error).message || "Save failed");
+      setError((e as Error).message || tr("保存失败", "Save failed"));
       setVerifyStatus("networkError");
     }
   };
@@ -146,7 +150,10 @@ export default function PhotoVerify() {
     if (verifyStatus !== "success" || !verificationResult) return null;
     if (verificationResult.isDemo) return null;
     if (verificationResult.inParkRange && userLocation) return null;
-    return "Location unavailable, identification saved but not counted as an official discovery in this park";
+    return tr(
+      "暂时拿不到位置信息，这次识别会保存下来，但不会计入这个公园的正式发现",
+      "Location unavailable, identification saved but not counted as an official discovery in this park"
+    );
   })();
 
   return (
@@ -158,11 +165,13 @@ export default function PhotoVerify() {
           className="flex items-center gap-0.5 text-sage-600 text-sm hover:text-sage-700"
         >
           <ArrowLeft className="w-5 h-5" />
-          Back to Clues
+          {tr("回到线索", "Back to Clues")}
         </button>
         <span className="text-sm text-sage-300">·</span>
-        <span className="text-sm text-sage-500 truncate flex-1">Photo Verification</span>
-        <DemoBadge label="Demo identification" />
+        <span className="text-sm text-sage-500 truncate flex-1">
+          {tr("拍照识别", "Photo Verification")}
+        </span>
+        <DemoBadge label={tr("演示识别", "Demo identification")} />
       </header>
 
       {/* State 1: no photo yet */}
@@ -181,16 +190,18 @@ export default function PhotoVerify() {
             {photoURL && (
               <img
                 src={photoURL}
-                alt="Photo of plant"
+                alt={tr("植物照片", "Photo of plant")}
                 className="w-full h-full object-cover"
               />
             )}
           </div>
-          <p className="text-xs text-sage-400 text-center">Photo will be used for plant identification</p>
+          <p className="text-xs text-sage-400 text-center">
+            {tr("这张照片会用来帮你识别植物", "Photo will be used for plant identification")}
+          </p>
           <div className="flex gap-3">
             <button onClick={handleRetake} className="btn-secondary flex-1">
               <RotateCcw className="w-4 h-4" />
-              Retake
+              {tr("重拍", "Retake")}
             </button>
             <button
               onClick={handleSubmit}
@@ -198,12 +209,12 @@ export default function PhotoVerify() {
               style={{ backgroundColor: park.themeColor }}
             >
               <Check className="w-4 h-4" />
-              Submit
+              {tr("提交", "Submit")}
             </button>
           </div>
           <button onClick={handleDemoVerify} className="btn-ghost w-full text-sm">
             <Sparkles className="w-4 h-4" />
-            Simulate (Demo)
+            {tr("模拟识别（演示）", "Simulate (Demo)")}
           </button>
         </div>
       )}
@@ -215,13 +226,13 @@ export default function PhotoVerify() {
             <div className="w-32 h-32 rounded-card overflow-hidden bg-sage-100 mb-2">
               <img
                 src={photoURL}
-                alt="To be identified"
+                alt={tr("待识别的照片", "To be identified")}
                 className="w-full h-full object-cover"
               />
             </div>
           )}
           <Loader2 className="w-6 h-6 text-sage-500 animate-spin" />
-          <p className="text-sm text-sage-600">Identifying...</p>
+          <p className="text-sm text-sage-600">{tr("正在识别中…", "Identifying...")}</p>
         </div>
       )}
 
@@ -236,11 +247,11 @@ export default function PhotoVerify() {
           </div>
           {alreadyDiscovered ? (
             <p className="text-sage-700 font-medium">
-              You've already discovered this plant friend
+              {tr("你已经发现过这位植物朋友啦", "You've already discovered this plant friend")}
             </p>
           ) : (
             <p className="text-sage-700 font-medium">
-              Identified! It's this plant friend
+              {tr("识别成功！就是这位植物朋友", "Identified! It's this plant friend")}
             </p>
           )}
           {locationNote && (
@@ -248,7 +259,9 @@ export default function PhotoVerify() {
               {locationNote}
             </p>
           )}
-          <p className="text-xs text-sage-400">Opening plant profile...</p>
+          <p className="text-xs text-sage-400">
+            {tr("正在打开植物档案…", "Opening plant profile...")}
+          </p>
         </div>
       )}
 
@@ -259,12 +272,14 @@ export default function PhotoVerify() {
             <X className="w-7 h-7 text-sage-500" />
           </div>
           <p className="text-sage-700 font-medium">
-            This might be a different plant
+            {tr("它可能不是这种植物", "This might be a different plant")}
           </p>
-          <p className="text-sm text-sage-500">Check the clues again, it might be nearby</p>
+          <p className="text-sm text-sage-500">
+            {tr("再看看线索，它可能就在附近哦", "Check the clues again, it might be nearby")}
+          </p>
           <button onClick={handleRetake} className="btn-secondary mt-2">
             <RotateCcw className="w-4 h-4" />
-            Retake
+            {tr("重拍", "Retake")}
           </button>
         </div>
       )}
@@ -275,11 +290,15 @@ export default function PhotoVerify() {
           <div className="w-14 h-14 rounded-full bg-cream-200 flex items-center justify-center">
             <Sparkles className="w-7 h-7 text-sage-500" />
           </div>
-          <p className="text-sage-700 font-medium">Can't tell from this photo</p>
-          <p className="text-sm text-sage-500">Try getting closer, focus on leaves or flowers</p>
+          <p className="text-sage-700 font-medium">
+            {tr("这张照片还看不出它是谁", "Can't tell from this photo")}
+          </p>
+          <p className="text-sm text-sage-500">
+            {tr("试着走近一点，对准叶子或花朵再拍一张", "Try getting closer, focus on leaves or flowers")}
+          </p>
           <button onClick={handleRetake} className="btn-secondary mt-2">
             <RotateCcw className="w-4 h-4" />
-            Retake
+            {tr("重拍", "Retake")}
           </button>
         </div>
       )}
@@ -290,20 +309,24 @@ export default function PhotoVerify() {
           <div className="w-14 h-14 rounded-full bg-cream-200 flex items-center justify-center">
             <X className="w-7 h-7 text-sage-500" />
           </div>
-          <p className="text-sage-700 font-medium">Couldn't confirm yet</p>
-          <p className="text-sm text-sage-500">Keep the photo and try again</p>
+          <p className="text-sage-700 font-medium">
+            {tr("这次没能确认", "Couldn't confirm yet")}
+          </p>
+          <p className="text-sm text-sage-500">
+            {tr("照片先帮你留着，再试一次吧", "Keep the photo and try again")}
+          </p>
           {error && <p className="text-xs text-sage-400">{error}</p>}
           <div className="flex gap-3 mt-2">
             <button onClick={handleRetake} className="btn-secondary">
               <RotateCcw className="w-4 h-4" />
-              Retake
+              {tr("重拍", "Retake")}
             </button>
             <button
               onClick={handleSubmit}
               className="btn-primary"
               style={{ backgroundColor: park.themeColor }}
             >
-              Retry
+              {tr("再试一次", "Retry")}
             </button>
           </div>
         </div>

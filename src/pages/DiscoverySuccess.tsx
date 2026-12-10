@@ -5,21 +5,41 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { PartyPopper, MapPin, Clock, Sparkles, BookOpen, Leaf, Flower2, Scroll, Gift } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
+import { useTr, useLang, useParkById } from "@/i18n";
 import { getPhotoURL } from "@/services/photoStorage";
 import DemoBadge from "@/components/DemoBadge";
 import SvgDisplay from "@/components/SvgDisplay";
 import BuddyIllustration from "@/components/BuddyIllustration";
 import { getItemRewardDescription, rarityColor, rarityLabel } from "@/data/itemProperties";
 
-function formatDate(ts: number): string {
+const RARITY_TIER_EN: Record<string, string> = {
+  common: "Food tier",
+  rare: "Clothing tier",
+  epic: "Decor tier",
+};
+
+// itemProperties.getItemRewardDescription is lang-aware — return its strings directly
+function trReward(reward: ReturnType<typeof getItemRewardDescription>): {
+  text: string;
+  detail: string;
+} {
+  return { text: reward.rewardText, detail: reward.rewardDetail };
+}
+
+function formatDate(ts: number, lang: "zh" | "en"): string {
   const d = new Date(ts);
-  return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+  if (lang === "en") {
+    return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+  }
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
 export default function DiscoverySuccess() {
   const { parkId = "", plantId = "" } = useParams();
   const navigate = useNavigate();
-  const park = useAppStore((s) => s.parks.find((p) => p.id === parkId));
+  const tr = useTr();
+  const lang = useLang();
+  const park = useParkById(parkId);
   const plant = park?.plants.find((p) => p.id === plantId);
   const discovery = useAppStore((s) =>
     s.discoveries.find(
@@ -54,10 +74,10 @@ export default function DiscoverySuccess() {
     return (
       <div className="animate-fade-in px-4 pt-4 flex flex-col items-center gap-4">
         <p className="text-center text-sage-500 py-12">
-          Haven't discovered this plant friend yet
+          {tr("还没有发现这位植物朋友", "Haven't discovered this plant friend yet")}
         </p>
         <Link to="/explore" className="btn-secondary">
-          Back to Explore
+          {tr("回到探索", "Back to Explore")}
         </Link>
       </div>
     );
@@ -66,6 +86,7 @@ export default function DiscoverySuccess() {
   const buddy = park.buddy;
   // Obtained item info
   const reward = getItemRewardDescription(plant.id);
+  const rewardInfo = trReward(reward);
   const rColor = rarityColor(reward.rarity);
   // Per spec:buddy state is unlocked and current discovery count equals unlock condition → just unlocked
   const buddyJustUnlocked =
@@ -79,7 +100,7 @@ export default function DiscoverySuccess() {
   return (
     <div className="animate-fade-in px-4 pt-4">
       <header className="flex items-center justify-between mb-4">
-        <span className="text-sm text-sage-500">Discovery Profile</span>
+        <span className="text-sm text-sage-500">{tr("发现档案", "Discovery Profile")}</span>
         <DemoBadge />
       </header>
 
@@ -92,12 +113,16 @@ export default function DiscoverySuccess() {
       >
         <div className="flex items-center justify-center gap-2 mb-3 text-sage-700">
           <PartyPopper className="w-5 h-5 animate-pop-in" />
-          <span className="text-sm font-medium">It was here all along</span>
+          <span className="text-sm font-medium">
+            {tr("原来它一直都在这里", "It was here all along")}
+          </span>
         </div>
         <div className="w-40 h-40 mx-auto flex items-center justify-center animate-pop-in">
           <SvgDisplay svg={plant.fullSvg} className="w-full h-full" />
         </div>
-        <h1 className="font-display text-3xl text-sage-800 mt-3">You found it!</h1>
+        <h1 className="font-display text-3xl text-sage-800 mt-3">
+          {tr("你找到它啦！", "You found it!")}
+        </h1>
         <p className="text-sm text-sage-500 mt-1">{park.name}</p>
       </section>
 
@@ -115,19 +140,21 @@ export default function DiscoverySuccess() {
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs text-sage-500">New item discovered!</span>
+              <span className="text-xs text-sage-500">
+                {tr("发现新物品！", "New item discovered!")}
+              </span>
               <span
                 className="text-xs px-2 py-0.5 rounded-full"
                 style={{ color: rColor, backgroundColor: `${rColor}1A` }}
               >
-                {rarityLabel(reward.rarity)} tier
+                {tr(`${rarityLabel(reward.rarity)}类`, RARITY_TIER_EN[reward.rarity])}
               </span>
             </div>
             <p className="text-sm font-medium" style={{ color: rColor }}>
-              {reward.rewardText}
+              {rewardInfo.text}
             </p>
             <p className="text-xs text-sage-500 mt-0.5">
-              {reward.rewardDetail}
+              {rewardInfo.detail}
             </p>
           </div>
         </div>
@@ -147,13 +174,15 @@ export default function DiscoverySuccess() {
           <div className="w-full aspect-square rounded-card overflow-hidden bg-sage-100">
             <img
               src={photoURL}
-              alt="Your discovery photo"
+              alt={tr("你拍下的发现照片", "Your discovery photo")}
               className="w-full h-full object-cover"
             />
           </div>
         ) : (
           <div className="w-full aspect-square rounded-card bg-cream-200 flex items-center justify-center">
-            <span className="text-sm text-sage-400">Photo loading...</span>
+            <span className="text-sm text-sage-400">
+              {tr("照片加载中…", "Photo loading...")}
+            </span>
           </div>
         )}
 
@@ -161,11 +190,16 @@ export default function DiscoverySuccess() {
         <div className="space-y-2 text-sm text-sage-600">
           <div className="flex items-center gap-2">
             <MapPin className="w-4 h-4 text-sage-400 flex-shrink-0" />
-            <span>Discovered at {park.name}</span>
+            <span>{tr(`发现于${park.name}`, `Discovered at ${park.name}`)}</span>
           </div>
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-sage-400 flex-shrink-0" />
-            <span>Discovered on {formatDate(discovery.discoveredAt)}</span>
+            <span>
+              {tr(
+                `发现于 ${formatDate(discovery.discoveredAt, lang)}`,
+                `Discovered on ${formatDate(discovery.discoveredAt, lang)}`
+              )}
+            </span>
           </div>
         </div>
 
@@ -176,7 +210,7 @@ export default function DiscoverySuccess() {
         >
           <p className="text-xs text-sage-500 mb-2 flex items-center gap-1">
             <BookOpen className="w-3 h-3" />
-            Details
+            {tr("详细介绍", "Details")}
           </p>
           <p className="text-sm text-sage-700 leading-relaxed">
             {plant.detailedIntro}
@@ -189,7 +223,9 @@ export default function DiscoverySuccess() {
             <div className="flex items-start gap-3 p-3 rounded-card bg-cream-200">
               <Leaf className="w-4 h-4 text-sage-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs text-sage-500 mb-0.5">Growing Habits</p>
+                <p className="text-xs text-sage-500 mb-0.5">
+                  {tr("生长习性", "Growing Habits")}
+                </p>
                 <p className="text-sm text-sage-700">{plant.habitat}</p>
               </div>
             </div>
@@ -198,7 +234,9 @@ export default function DiscoverySuccess() {
             <div className="flex items-start gap-3 p-3 rounded-card bg-cream-200">
               <Flower2 className="w-4 h-4 text-sage-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs text-sage-500 mb-0.5">Uses</p>
+                <p className="text-xs text-sage-500 mb-0.5">
+                  {tr("用途", "Uses")}
+                </p>
                 <p className="text-sm text-sage-700">{plant.uses}</p>
               </div>
             </div>
@@ -207,7 +245,9 @@ export default function DiscoverySuccess() {
             <div className="flex items-start gap-3 p-3 rounded-card bg-cream-200">
               <Scroll className="w-4 h-4 text-sage-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs text-sage-500 mb-0.5">Cultural Significance</p>
+                <p className="text-xs text-sage-500 mb-0.5">
+                  {tr("文化意义", "Cultural Significance")}
+                </p>
                 <p className="text-sm text-sage-700">{plant.culturalNote}</p>
               </div>
             </div>
@@ -219,25 +259,31 @@ export default function DiscoverySuccess() {
           className="rounded-card p-3"
           style={{ backgroundColor: `${park.themeColor}14` }}
         >
-          <p className="text-xs text-sage-500 mb-1">Fun Fact</p>
+          <p className="text-xs text-sage-500 mb-1">
+            {tr("有趣的小知识", "Fun Fact")}
+          </p>
           <p className="text-sm text-sage-700">{plant.funFact}</p>
         </div>
 
         {/* Plant knowledge */}
         <div>
-          <p className="text-xs text-sage-500 mb-1">Plant Knowledge</p>
+          <p className="text-xs text-sage-500 mb-1">
+            {tr("植物知识", "Plant Knowledge")}
+          </p>
           <p className="text-sm text-sage-700 leading-relaxed">
             {plant.knowledge}
           </p>
           <p className="text-xs text-sage-400 mt-2">
-            Source: {plant.knowledgeSource}
-            {discovery.isDemo && " · Demo data"}
+            {tr(`来源：${plant.knowledgeSource}`, `Source: ${plant.knowledgeSource}`)}
+            {discovery.isDemo && tr(" · 演示数据", " · Demo data")}
           </p>
         </div>
 
         {/* Next observation */}
         <div>
-          <p className="text-xs text-sage-500 mb-1">Next observation</p>
+          <p className="text-xs text-sage-500 mb-1">
+            {tr("下次观察", "Next observation")}
+          </p>
           <p className="text-sm text-sage-700">{plant.nextObserve}</p>
         </div>
       </section>
@@ -245,11 +291,11 @@ export default function DiscoverySuccess() {
       {/* Achievement text */}
       <section className="card mb-4 text-center">
         <p className="text-sm text-sage-700">
-          This is your{" "}
+          {tr("这是你在这个公园发现的第", "This is your")}{" "}
           <span className="font-display text-lg text-sage-800">
             {discoveryCount}
           </span>{" "}
-          plant friend in this park
+          {tr("位植物朋友", "plant friend in this park")}
         </p>
       </section>
 
@@ -261,7 +307,7 @@ export default function DiscoverySuccess() {
         >
           <p className="text-xs text-sage-500 mb-3 flex items-center justify-center gap-1">
             <Sparkles className="w-3 h-3" />
-            New buddy unlocked
+            {tr("解锁了新的小伙伴", "New buddy unlocked")}
           </p>
           <BuddyIllustration
             parkId={park.id}
@@ -270,7 +316,7 @@ export default function DiscoverySuccess() {
             animate
           />
           <h3 className="font-display text-xl text-sage-800 mt-3">
-            You unlocked {buddy.name}!
+            {tr(`你解锁了${buddy.name}！`, `You unlocked ${buddy.name}!`)}
           </h3>
           <p className="text-sm text-sage-600 mt-1">{buddy.intro}</p>
         </section>
@@ -278,7 +324,10 @@ export default function DiscoverySuccess() {
         <section className="card mb-4 text-center">
           <BuddyIllustration parkId={park.id} state="familiar" size="md" />
           <p className="text-sm text-sage-600 mt-2">
-            Discover {remainingForBuddy} more to meet {buddy.name}
+            {tr(
+              `再发现 ${remainingForBuddy} 种植物，就能遇见${buddy.name}`,
+              `Discover ${remainingForBuddy} more to meet ${buddy.name}`
+            )}
           </p>
         </section>
       ) : null}
@@ -291,13 +340,13 @@ export default function DiscoverySuccess() {
           style={{ backgroundColor: park.themeColor }}
         >
           <Gift className="w-4 h-4" />
-          View My Buddies
+          {tr("去伙伴小屋看看", "View My Buddies")}
         </button>
         <button
           onClick={() => navigate(`/park/${parkId}`)}
           className="btn-secondary w-full"
         >
-          Keep exploring this park
+          {tr("继续逛逛这个公园", "Keep exploring this park")}
         </button>
       </div>
     </div>

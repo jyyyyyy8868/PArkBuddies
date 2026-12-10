@@ -3,11 +3,17 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { ChevronLeft, MapPin, Check, Sparkles, Leaf, PartyPopper, Navigation, Gift } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
+import { useTr, useParkById } from "@/i18n";
 import BuddyIllustration from "@/components/BuddyIllustration";
 import ParkMap from "@/components/ParkMap";
 import DemoBadge from "@/components/DemoBadge";
 import SvgDisplay from "@/components/SvgDisplay";
 import { getItemRewardDescription, rarityColor } from "@/data/itemProperties";
+
+// itemProperties.getItemRewardDescription is lang-aware — use its strings directly
+function trRewardText(reward: ReturnType<typeof getItemRewardDescription>): string {
+  return reward.rewardText;
+}
 
 function getCurrentMonth(): number {
   return new Date().getMonth() + 1;
@@ -16,7 +22,8 @@ function getCurrentMonth(): number {
 export default function ParkDetail() {
   const { parkId = "" } = useParams();
   const navigate = useNavigate();
-  const park = useAppStore((s) => s.parks.find((p) => p.id === parkId));
+  const tr = useTr();
+  const park = useParkById(parkId);
   const buddyState = useAppStore((s) => s.getBuddyState(parkId));
   const discoveredCount = useAppStore((s) => s.getDiscoveryCount(parkId));
   const isPlantDiscovered = useAppStore((s) => s.isPlantDiscovered);
@@ -43,9 +50,11 @@ export default function ParkDetail() {
   if (!park) {
     return (
       <div className="animate-fade-in px-4 pt-4 flex flex-col items-center gap-4">
-        <p className="text-center text-sage-500 py-12">Park not found</p>
+        <p className="text-center text-sage-500 py-12">
+          {tr("没有找到这个公园", "Park not found")}
+        </p>
         <Link to="/explore" className="btn-secondary">
-          Back to Explore
+          {tr("回到探索", "Back to Explore")}
         </Link>
       </div>
     );
@@ -57,9 +66,9 @@ export default function ParkDetail() {
 
   const buddyText =
     buddyState === "unknown"
-      ? "This buddy is still hiding"
+      ? tr("这位小伙伴还在和你躲猫猫", "This buddy is still hiding")
       : buddyState === "familiar"
-      ? "You're getting to know it"
+      ? tr("你们正在慢慢熟悉彼此", "You're getting to know it")
       : `${park.buddy.name} · ${park.buddy.intro}`;
 
   // Check-in unlock banner text
@@ -68,11 +77,29 @@ export default function ParkDetail() {
     text: string;
   } | null =
     checkInResult?.buddyJustUnlocked
-      ? { Icon: PartyPopper, text: `You arrived at ${park.name}! ${park.buddy.name} is here to welcome you!` }
+      ? {
+          Icon: PartyPopper,
+          text: tr(
+            `你来到了${park.name}！${park.buddy.name}正在这里迎接你`,
+            `You arrived at ${park.name}! ${park.buddy.name} is here to welcome you!`
+          ),
+        }
       : checkInResult?.inRange && buddyState === "unlocked"
-      ? { Icon: MapPin, text: `You are at ${park.name}, ${park.buddy.name} is with you` }
+      ? {
+          Icon: MapPin,
+          text: tr(
+            `你正在${park.name}，${park.buddy.name}陪着你`,
+            `You are at ${park.name}, ${park.buddy.name} is with you`
+          ),
+        }
       : userLocation && !checkInResult?.inRange
-      ? { Icon: Navigation, text: `You're not at ${park.name}, get closer to meet ${park.buddy.name}` }
+      ? {
+          Icon: Navigation,
+          text: tr(
+            `你好像还没到${park.name}，走近一点就能遇见${park.buddy.name}`,
+            `You're not at ${park.name}, get closer to meet ${park.buddy.name}`
+          ),
+        }
       : null;
 
   return (
@@ -89,7 +116,7 @@ export default function ParkDetail() {
           className="absolute top-4 left-4 flex items-center gap-0.5 text-white/90 text-sm hover:text-white"
         >
           <ChevronLeft className="w-5 h-5" />
-          Back
+          {tr("返回", "Back")}
         </button>
         <div className="text-center">
           <h1 className="font-display text-3xl text-white">{park.name}</h1>
@@ -115,7 +142,9 @@ export default function ParkDetail() {
               style={{ color: park.themeColor }}
             />
             <p className="text-sm text-sage-700 flex-1">{checkInBanner.text}</p>
-            {userLocation?.isDemo && <DemoBadge label="Demo Location" />}
+            {userLocation?.isDemo && (
+              <DemoBadge label={tr("演示定位", "Demo Location")} />
+            )}
           </div>
         )}
 
@@ -125,7 +154,10 @@ export default function ParkDetail() {
           <p className="mt-3 text-sm text-sage-600">{buddyText}</p>
           {buddyState === "unknown" && (
             <p className="text-xs text-sage-400 mt-1">
-              Discover {park.buddy.unlockCondition.discoverCount} plants to unlock the buddy
+              {tr(
+                `发现 ${park.buddy.unlockCondition.discoverCount} 种植物，就能解锁这位小伙伴`,
+                `Discover ${park.buddy.unlockCondition.discoverCount} plants to unlock the buddy`
+              )}
             </p>
           )}
         </section>
@@ -133,7 +165,9 @@ export default function ParkDetail() {
         {/* Discovery progress */}
         <section className="card">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="font-serif text-base text-sage-700">Discovery Progress</h2>
+            <h2 className="font-serif text-base text-sage-700">
+              {tr("发现进度", "Discovery Progress")}
+            </h2>
             <span className="text-sm text-sage-600 font-medium">
               {discoveredCount}/{totalPlants}
             </span>
@@ -149,19 +183,26 @@ export default function ParkDetail() {
         {/* Park map */}
         <section className="card">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="font-serif text-base text-sage-700">Park Map</h2>
+            <h2 className="font-serif text-base text-sage-700">
+              {tr("公园地图", "Park Map")}
+            </h2>
             {!park.hasReliableInternalMap && <DemoBadge />}
           </div>
           <ParkMap park={park} showUserLocation showPlantMarkers height="240px" />
           <p className="text-xs text-sage-400 mt-2 flex items-center gap-1">
             <Sparkles className="w-3 h-3" />
-            "?" marks undiscovered plants, tap to see clues
+            {tr(
+              "“?” 标记是还没发现的植物，点一点可以看线索",
+              "?\" marks undiscovered plants, tap to see clues"
+            )}
           </p>
         </section>
 
         {/* Plant clue cards */}
         <section>
-          <h2 className="font-serif text-lg text-sage-700 mb-3">Plant Clues</h2>
+          <h2 className="font-serif text-lg text-sage-700 mb-3">
+            {tr("植物线索", "Plant Clues")}
+          </h2>
           <div className="space-y-3">
             {park.plants.map((plant) => {
               const discovered = isPlantDiscovered(park.id, plant.id);
@@ -171,6 +212,7 @@ export default function ParkDetail() {
                 plant.seasonMonths != null &&
                 !plant.seasonMonths.includes(currentMonth);
               const reward = getItemRewardDescription(plant.id);
+              const rewardText = trRewardText(reward);
               const rColor = rarityColor(reward.rarity);
 
               if (discovered) {
@@ -181,7 +223,7 @@ export default function ParkDetail() {
                         {plant.name}
                       </h3>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-sage-100 text-sage-600">
-                        <Check className="w-3 h-3" /> Discovered
+                        <Check className="w-3 h-3" /> {tr("已发现", "Discovered")}
                       </span>
                     </div>
                     <p className="text-xs text-sage-500 mb-2 italic">
@@ -193,13 +235,13 @@ export default function ParkDetail() {
                       style={{ color: rColor }}
                     >
                       <Gift className="w-3.5 h-3.5" />
-                      <span>Obtained: {reward.rewardText}</span>
+                      <span>{tr(`已获得：${rewardText}`, `Obtained: ${rewardText}`)}</span>
                     </div>
                     <Link
                       to={`/park/${park.id}/discovered/${plant.id}`}
                       className="btn-ghost text-sm"
                     >
-                      View Profile
+                      {tr("查看植物档案", "View Profile")}
                     </Link>
                   </div>
                 );
@@ -219,8 +261,12 @@ export default function ParkDetail() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-medium text-sage-700">Mystery Plant</h3>
-                      <p className="text-xs text-sage-400">Waiting to be discovered</p>
+                      <h3 className="font-medium text-sage-700">
+                        {tr("神秘植物", "Mystery Plant")}
+                      </h3>
+                      <p className="text-xs text-sage-400">
+                        {tr("等待你去发现", "Waiting to be discovered")}
+                      </p>
                     </div>
                   </div>
                   {firstClue && (
@@ -231,7 +277,10 @@ export default function ParkDetail() {
                   {outOfSeason && (
                     <p className="text-xs text-honey-500 mb-2 flex items-center gap-1">
                       <Sparkles className="w-3 h-3" />
-                      Current season may not be ideal for observation
+                      {tr(
+                        "现在的季节可能不太容易见到它",
+                        "Current season may not be ideal for observation"
+                      )}
                     </p>
                   )}
                   {/* Item reward hint */}
@@ -240,14 +289,14 @@ export default function ParkDetail() {
                     style={{ color: rColor, backgroundColor: `${rColor}0D` }}
                   >
                     <Gift className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span>Reward: {reward.rewardText}</span>
+                    <span>{tr(`奖励：${rewardText}`, `Reward: ${rewardText}`)}</span>
                   </div>
                   <Link
                     to={`/park/${park.id}/clue/${plant.id}`}
                     className="btn-primary text-sm w-full"
                     style={{ backgroundColor: park.themeColor }}
                   >
-                    I found it!
+                    {tr("我找到它啦！", "I found it!")}
                   </Link>
                 </div>
               );

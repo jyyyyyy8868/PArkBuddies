@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { useAppStore } from "@/store/useAppStore";
+import { useLangStore } from "@/store/useLangStore";
 import BottomNav from "@/components/BottomNav";
 import ActiveVisitBar from "@/components/ActiveVisitBar";
 import ParkVisitTracker from "@/components/ParkVisitTracker";
@@ -23,6 +24,38 @@ export default function App() {
   useEffect(() => {
     initStore();
   }, [initStore]);
+
+  // Page title follows the current language
+  const lang = useLangStore((s) => s.lang);
+  useEffect(() => {
+    document.title =
+      lang === "en"
+        ? "Park Buddies — Park Plant Exploration"
+        : "Park Buddies — 公园植物探索";
+  }, [lang]);
+
+  // Global language shortcut: press L to toggle 中文/English.
+  // Guarded so typing L in inputs/textarea (e.g. AI chat) does not trigger it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        useLangStore.getState().toggle();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <Router basename={import.meta.env.PROD ? "/PArkBuddies" : "/"}>

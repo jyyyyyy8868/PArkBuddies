@@ -1,24 +1,32 @@
 // Visit data aggregation and formatting utilities (for visit diary and reports)
 
 import type { Park, ParkVisitSession } from "../models/types";
+import { currentLang } from "@/store/useLangStore";
 
-/** Format seconds as Chinese duration text */
+/** Format seconds as a human-readable duration text (zh/en) */
 export function formatDuration(seconds: number): string {
-  if (seconds < 60) return "不足1分钟";
+  const en = currentLang() === "en";
+  if (seconds < 60) return en ? "Under 1 min" : "不足1分钟";
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}分钟`;
+  if (minutes < 60) return en ? `${minutes} min` : `${minutes}分钟`;
   const hours = Math.floor(minutes / 60);
   const restMinutes = minutes % 60;
+  if (en) return restMinutes > 0 ? `${hours} hr ${restMinutes} min` : `${hours} hr`;
   return restMinutes > 0 ? `${hours}小时${restMinutes}分钟` : `${hours}小时`;
 }
 
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+const WEEKDAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Parse "YYYY-MM-DD" and format as "12月9日 · 星期二" */
+/** Parse "YYYY-MM-DD" and format as "12月9日 · 星期二" (zh) / "Dec 9 · Tuesday" (en) */
 export function formatDateCN(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
-  const weekday = WEEKDAYS[new Date(y, m - 1, d).getDay()];
-  return `${m}月${d}日 · 星期${weekday}`;
+  const weekday = new Date(y, m - 1, d).getDay();
+  if (currentLang() === "en") {
+    return `${MONTHS_EN[m - 1]} ${d} · ${WEEKDAYS_EN[weekday]}`;
+  }
+  return `${m}月${d}日 · 星期${WEEKDAYS[weekday]}`;
 }
 
 /** Group visits by day (descending), each day aggregates dwell time per park */

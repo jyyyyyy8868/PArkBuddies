@@ -8,6 +8,7 @@ import type { VerificationResult } from "../models/types";
 import { demoParks } from "../data/parks";
 import { yangpuParks } from "../data/yangpuParks";
 import { analyzeImage } from "./imageAnalysis";
+import { currentLang } from "@/store/useLangStore";
 
 // All park data
 const allParks = [...demoParks, ...yangpuParks];
@@ -81,8 +82,8 @@ export class DemoPlantIdentificationService implements PlantIdentificationServic
         status: "noMatch",
         candidates: [
           {
-            name: "No plant identified",
-            scientificName: "Unknown",
+            name: currentLang() === "en" ? "No plant identified" : "未识别到植物",
+            scientificName: currentLang() === "en" ? "Unknown" : "未知",
             confidence: 0.2,
           },
         ],
@@ -121,8 +122,8 @@ export class DemoPlantIdentificationService implements PlantIdentificationServic
         status: "noMatch",
         candidates: [
           {
-            name: "Other plant",
-            scientificName: "Unknown sp.",
+            name: currentLang() === "en" ? "Other plant" : "其他植物",
+            scientificName: currentLang() === "en" ? "Unknown sp." : "未知种",
             confidence: 0.35,
           },
         ],
@@ -176,7 +177,11 @@ export async function demoIdentifySuccess(
     return {
       status: "noMatch",
       candidates: [
-        { name: "Sky", scientificName: "Sky", confidence: 0.1 },
+        {
+          name: currentLang() === "en" ? "Sky" : "天空",
+          scientificName: currentLang() === "en" ? "Sky" : "天空",
+          confidence: 0.1,
+        },
       ],
       confidence: 0.1,
       isDemo: true,

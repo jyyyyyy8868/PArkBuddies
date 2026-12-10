@@ -3,6 +3,7 @@ import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Map, List, Search, MapPin, X, Navigation, Crosshair, ChevronDown, Sparkles, Leaf } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
+import { useTr, useParks } from "@/i18n";
 import ParkCard from "@/components/ParkCard";
 import ParkMap from "@/components/ParkMap";
 import DemoBadge from "@/components/DemoBadge";
@@ -11,7 +12,8 @@ import { locationService } from "@/services/serviceFactory";
 
 export default function Explore() {
   const navigate = useNavigate();
-  const parks = useAppStore((s) => s.parks);
+  const tr = useTr();
+  const parks = useParks();
   const userLocation = useAppStore((s) => s.userLocation);
   const locationRequested = useAppStore((s) => s.locationRequested);
   const locationLoading = useAppStore((s) => s.locationLoading);
@@ -69,8 +71,13 @@ export default function Explore() {
     <div className="animate-fade-in px-4 pt-4">
       {/* Header */}
       <header className="mb-4">
-        <h1 className="font-display text-3xl text-sage-800">探索</h1>
-        <p className="text-sm text-sage-500 mt-1">走进身边的公园，自然会在不经意间出现</p>
+        <h1 className="font-display text-3xl text-sage-800">{tr("探索", "Explore")}</h1>
+        <p className="text-sm text-sage-500 mt-1">
+          {tr(
+            "走进身边的公园，自然会在不经意间出现",
+            "Step into a nearby park, and nature will appear when you least expect it"
+          )}
+        </p>
       </header>
 
       {/* Seasonal discoveries bar */}
@@ -79,7 +86,7 @@ export default function Explore() {
           <div className="flex items-center gap-1.5 mb-2">
             <Sparkles className="w-4 h-4 text-honey-400" />
             <h2 className="text-sm font-medium text-sage-700">
-              {currentMonth} 月值得一看（可选）
+              {tr(`${currentMonth} 月值得一看（可选）`, `Worth a look this month (${currentMonth}) (optional)`)}
             </h2>
           </div>
           <div className="flex gap-2 overflow-x-auto no-scrollbar">

@@ -5,6 +5,9 @@ import type { DataStorageService, ImportResult } from "./interfaces";
 import type { Park } from "../models/types";
 import { demoParks } from "../data/parks";
 import { yangpuParks } from "../data/yangpuParks";
+import { currentLang } from "@/store/useLangStore";
+
+const en = () => currentLang() === "en";
 
 export class DataStorageServiceImpl implements DataStorageService {
   private parks: Park[] = [...demoParks, ...yangpuParks];
@@ -36,7 +39,7 @@ export class DataStorageServiceImpl implements DataStorageService {
     const p = data as Record<string, unknown>;
 
     if (!p || typeof p !== "object") {
-      return { valid: false, errors: ["Invalid data format"] };
+      return { valid: false, errors: [en() ? "Invalid data format" : "数据格式无效"] };
     }
 
     // Required field validation
@@ -51,16 +54,16 @@ export class DataStorageServiceImpl implements DataStorageService {
 
     for (const [field, type] of requiredFields) {
       if (p[field] === undefined || p[field] === null || p[field] === "") {
-        errors.push(`Missing required field: ${field}`);
+        errors.push(en() ? `Missing required field: ${field}` : `缺少必填字段：${field}`);
       } else if (typeof p[field] !== type) {
-        errors.push(`Field ${field} type should be ${type}`);
+        errors.push(en() ? `Field ${field} type should be ${type}` : `字段 ${field} 类型应为 ${type}`);
       }
     }
 
     // Coordinate validation
     if (typeof p.lng === "number" && typeof p.lat === "number") {
       if (!this.validateCoordinates(p.lng as number, p.lat as number)) {
-        errors.push("Coordinates not within valid Shanghai range");
+        errors.push(en() ? "Coordinates not within valid Shanghai range" : "坐标不在上海有效范围内");
       }
     }
 
@@ -80,7 +83,7 @@ export class DataStorageServiceImpl implements DataStorageService {
         success: false,
         imported: 0,
         skipped: 0,
-        errors: ["JSON format error, cannot parse"],
+        errors: [en() ? "JSON format error, cannot parse" : "JSON 格式错误，无法解析"],
       };
     }
 
@@ -103,7 +106,7 @@ export class DataStorageServiceImpl implements DataStorageService {
       // Duplicate validation
       if (this.parks.some((p) => p.id === park.id) || newParks.some((p) => p.id === park.id)) {
         skipped++;
-        errors.push(`Park ID "${park.id}" already exists, skipped`);
+        errors.push(en() ? `Park ID "${park.id}" already exists, skipped` : `公园 ID "${park.id}" 已存在，已跳过`);
         continue;
       }
 

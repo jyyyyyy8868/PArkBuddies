@@ -1,5 +1,8 @@
 // Annual review shareable image generator (canvas → PNG data URL)
 // Draws a self-contained 900x1200 poster the user can save.
+// All drawn text is lang-aware (zh default, en when app language is English).
+
+import { currentLang } from "@/store/useLangStore";
 
 export interface AnnualReviewImageData {
   year: string;
@@ -17,11 +20,13 @@ export interface AnnualReviewImageData {
 }
 
 function formatHours(seconds: number): string {
-  if (seconds < 60) return "不到 1 分钟";
+  const en = currentLang() === "en";
+  if (seconds < 60) return en ? "under 1 minute" : "不到 1 分钟";
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} 分钟`;
+  if (minutes < 60) return en ? `${minutes} min` : `${minutes} 分钟`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
+  if (en) return rest > 0 ? `${hours} hr ${rest} min` : `${hours} hr`;
   return rest > 0 ? `${hours} 小时 ${rest} 分钟` : `${hours} 小时`;
 }
 
@@ -34,6 +39,7 @@ export function generateAnnualReviewImage(data: AnnualReviewImageData): string {
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
 
+  const en = currentLang() === "en";
   const SAGE = "#7C9885";
   const SAGE_DARK = "#445548";
   const CREAM = "#FAF7F0";
@@ -63,33 +69,33 @@ export function generateAnnualReviewImage(data: AnnualReviewImageData): string {
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
   ctx.font = "400 28px 'Noto Sans SC', sans-serif";
-  ctx.fillText("ParkBuddies · 年度自然回顾", W / 2, 100);
+  ctx.fillText(en ? "ParkBuddies · Annual Nature Review" : "ParkBuddies · 年度自然回顾", W / 2, 100);
   ctx.font = "700 96px 'Noto Sans SC', sans-serif";
   ctx.fillText(`${data.year}`, W / 2, 200);
   ctx.font = "400 26px 'Noto Sans SC', sans-serif";
   ctx.globalAlpha = 0.92;
-  ctx.fillText("你不必刻意寻找自然，它一直都在", W / 2, 248);
+  ctx.fillText(en ? "You never have to look for nature — it's always there" : "你不必刻意寻找自然，它一直都在", W / 2, 248);
   ctx.globalAlpha = 1;
 
   // Hero stat: total nature time
   ctx.textAlign = "center";
   ctx.fillStyle = SAGE_DARK;
   ctx.font = "400 26px 'Noto Sans SC', sans-serif";
-  ctx.fillText("今年，你在自然中度过了", W / 2, 390);
+  ctx.fillText(en ? "This year, you spent this much time in nature" : "今年，你在自然中度过了", W / 2, 390);
   ctx.font = "700 64px 'Noto Sans SC', sans-serif";
   ctx.fillStyle = SAGE;
   ctx.fillText(formatHours(data.totalSeconds), W / 2, 460);
 
   // Stat rows
   const rows: [string, string, string][] = [
-    ["🚶", "到访公园", `${data.totalVisits} 次`],
-    ["🗺️", "探索过的公园", `${data.parkCount} 个`],
-    ["⭐", "最常去的公园", data.topParkName || "—"],
-    ["🌿", "发现的植物", `${data.plantCount} 种`],
+    ["🚶", en ? "Park visits" : "到访公园", en ? `${data.totalVisits} visits` : `${data.totalVisits} 次`],
+    ["🗺️", en ? "Parks explored" : "探索过的公园", en ? `${data.parkCount} parks` : `${data.parkCount} 个`],
+    ["⭐", en ? "Favorite park" : "最常去的公园", data.topParkName || "—"],
+    ["🌿", en ? "Plants discovered" : "发现的植物", en ? `${data.plantCount} plants` : `${data.plantCount} 种`],
     [
       `${data.buddyIcon} `,
-      "ParkBuddy 的成长",
-      `成长为「${data.buddyStageName}」`,
+      en ? "ParkBuddy's growth" : "ParkBuddy 的成长",
+      en ? `Grew into ${data.buddyStageName}` : `成长为「${data.buddyStageName}」`,
     ],
   ];
 
@@ -128,7 +134,7 @@ export function generateAnnualReviewImage(data: AnnualReviewImageData): string {
     ctx.fill();
     ctx.fillStyle = "#7a6420";
     ctx.font = "400 24px 'Noto Sans SC', sans-serif";
-    ctx.fillText("✨ 最值得纪念的瞬间", 110, y + 50);
+    ctx.fillText(en ? "✨ Most memorable moment" : "✨ 最值得纪念的瞬间", 110, y + 50);
     ctx.font = "500 26px 'Noto Sans SC', sans-serif";
     const text = data.memoryText.length > 22 ? `${data.memoryText.slice(0, 22)}…` : data.memoryText;
     ctx.fillText(text, 110, y + 92);
@@ -138,7 +144,7 @@ export function generateAnnualReviewImage(data: AnnualReviewImageData): string {
   ctx.textAlign = "center";
   ctx.fillStyle = "#a8b5ad";
   ctx.font = "400 22px 'Noto Sans SC', sans-serif";
-  ctx.fillText(`与 ${data.nickname} 的自然相伴 · ParkBuddies`, W / 2, H - 60);
+  ctx.fillText(en ? `In nature with ${data.nickname} · ParkBuddies` : `与 ${data.nickname} 的自然相伴 · ParkBuddies`, W / 2, H - 60);
 
   return canvas.toDataURL("image/png");
 }

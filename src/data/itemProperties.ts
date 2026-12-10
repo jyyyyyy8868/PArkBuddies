@@ -3,6 +3,7 @@
 // Different parks have different clothing and decorations, encouraging cross-park exploration
 
 import type { ClothingSlot, DecorationSlot, Rarity } from "../models/types";
+import { currentLang } from "@/store/useLangStore";
 
 interface ItemProperty {
   rarity: Rarity;
@@ -258,9 +259,10 @@ export function rarityToItemType(rarity: Rarity): "food" | "clothing" | "decorat
 
 /** Rarity label */
 export function rarityLabel(rarity: Rarity): string {
-  if (rarity === "common") return "食物";
-  if (rarity === "rare") return "服饰";
-  return "装饰";
+  const en = currentLang() === "en";
+  if (rarity === "common") return en ? "Food" : "食物";
+  if (rarity === "rare") return en ? "Clothing" : "服饰";
+  return en ? "Decoration" : "装饰";
 }
 
 /** Rarity color */
@@ -279,44 +281,51 @@ export function getItemRewardDescription(plantId: string): {
 } {
   const props = getItemProperty(plantId);
   const itemType = rarityToItemType(props.rarity);
+  const en = currentLang() === "en";
 
   if (itemType === "food") {
     const satiety = props.satiety ?? 10;
     return {
       rarity: props.rarity,
       itemType,
-      rewardText: "食物道具",
-      rewardDetail: `可兑换${satiety}点饱腹值的食物,角色饿了可以喂它吃`,
+      rewardText: en ? "Food item" : "食物道具",
+      rewardDetail: en
+        ? `Redeem for food that restores ${satiety} fullness — feed it to your buddy when hungry`
+        : `可兑换${satiety}点饱腹值的食物,角色饿了可以喂它吃`,
     };
   }
 
   if (itemType === "clothing") {
     const slotLabels: Record<string, string> = {
-      headwear: "头饰",
-      outfit: "服装",
-      pants: "下装",
-      footwear: "鞋子",
-      accessory: "配饰",
+      headwear: en ? "Headwear" : "头饰",
+      outfit: en ? "Outfit" : "服装",
+      pants: en ? "Bottoms" : "下装",
+      footwear: en ? "Shoes" : "鞋子",
+      accessory: en ? "Accessory" : "配饰",
     };
-    const slot = props.clothingSlot ? slotLabels[props.clothingSlot] : "配饰";
+    const slot = props.clothingSlot ? slotLabels[props.clothingSlot] : en ? "Accessory" : "配饰";
     return {
       rarity: props.rarity,
       itemType,
-      rewardText: `${slot}道具`,
-      rewardDetail: `可兑换角色${slot},穿戴在角色身上`,
+      rewardText: en ? `${slot} item` : `${slot}道具`,
+      rewardDetail: en
+        ? `Redeem for ${slot.toLowerCase()} your buddy can wear`
+        : `可兑换角色${slot},穿戴在角色身上`,
     };
   }
 
   const decoSlotLabels: Record<string, string> = {
-    furniture: "家具",
-    plant: "植物",
-    scenery: "场景",
+    furniture: en ? "Furniture" : "家具",
+    plant: en ? "Plant" : "植物",
+    scenery: en ? "Scenery" : "场景",
   };
-  const slot = props.decorationSlot ? decoSlotLabels[props.decorationSlot] : "装饰";
+  const slot = props.decorationSlot ? decoSlotLabels[props.decorationSlot] : en ? "Decor" : "装饰";
   return {
     rarity: props.rarity,
     itemType,
-    rewardText: `${slot}装饰`,
-    rewardDetail: `可兑换家居${slot},摆放在角色家中`,
+    rewardText: en ? `${slot} decoration` : `${slot}装饰`,
+    rewardDetail: en
+      ? `Redeem for home ${slot.toLowerCase()} — place it in your buddy's home`
+      : `可兑换家居${slot},摆放在角色家中`,
   };
 }

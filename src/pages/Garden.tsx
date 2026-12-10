@@ -25,6 +25,7 @@ import type { GameItem } from "@/models/types";
 import { rarityLabel, rarityColor } from "@/data/itemProperties";
 import { getBuddyFit, SLOT_ANCHOR_Y } from "@/data/buddyFit";
 import { cn } from "@/lib/utils";
+import { useTr, useLang, useParks, trGameItem } from "@/i18n";
 
 function getHungerEmoji(hunger: number): string {
   if (hunger >= 80) return "😋";
@@ -34,37 +35,8 @@ function getHungerEmoji(hunger: number): string {
   return "😩";
 }
 
-function getHungerLabel(hunger: number): string {
-  if (hunger >= 80) return "吃得很饱";
-  if (hunger >= 50) return "状态不错";
-  if (hunger >= 30) return "有点饿了";
-  if (hunger >= 10) return "很饿了";
-  return "饿扁了！";
-}
-
-const clothingSlotLabel: Record<string, string> = {
-  headwear: "头饰",
-  outfit: "服装",
-  pants: "下装",
-  footwear: "鞋子",
-  accessory: "配饰",
-};
-
 // Display order and per-slot equip limits (shown as hints in the clothing tab)
 const CLOTHING_SLOT_ORDER = ["headwear", "outfit", "pants", "footwear", "accessory"];
-const SLOT_LIMIT_HINT: Record<string, string> = {
-  headwear: "头饰 · 最多 1 件",
-  outfit: "服装 · 最多 1 件",
-  pants: "下装 · 最多 1 件",
-  footwear: "鞋子 · 最多 1 件",
-  accessory: "配饰 · 最多 2 件",
-};
-
-const decorationSlotLabel: Record<string, string> = {
-  furniture: "家具",
-  plant: "绿植",
-  scenery: "布景",
-};
 
 /** Character home scene: layered overlay (background + decor + character + clothing).
  *  Clothing items are fitted to THIS buddy's body via buddyFit transforms,
@@ -143,7 +115,9 @@ function CharacterScene({
 
 export default function Garden() {
   const navigate = useNavigate();
-  const parks = useAppStore((s) => s.parks);
+  const tr = useTr();
+  const lang = useLang();
+  const parks = useParks();
   const gardenItems = useAppStore((s) => s.gardenItems);
   const characters = useAppStore((s) => s.characters);
   const foodInventory = useAppStore((s) => s.foodInventory);
@@ -164,6 +138,34 @@ export default function Garden() {
 
   const deleteAllData = useAppStore((s) => s.deleteAllData);
 
+  // Lang-aware labels (rebuilt every render, so they follow language switches)
+  const hungerLabelFor = (hunger: number): string => {
+    if (hunger >= 80) return tr("吃得很饱", "Nicely full");
+    if (hunger >= 50) return tr("状态不错", "Feeling good");
+    if (hunger >= 30) return tr("有点饿了", "A little hungry");
+    if (hunger >= 10) return tr("很饿了", "Very hungry");
+    return tr("饿扁了！", "Starving!");
+  };
+  const clothingSlotLabel: Record<string, string> = {
+    headwear: tr("头饰", "Headwear"),
+    outfit: tr("服装", "Outfit"),
+    pants: tr("下装", "Bottoms"),
+    footwear: tr("鞋子", "Shoes"),
+    accessory: tr("配饰", "Accessory"),
+  };
+  const SLOT_LIMIT_HINT: Record<string, string> = {
+    headwear: tr("头饰 · 最多 1 件", "Headwear · max 1"),
+    outfit: tr("服装 · 最多 1 件", "Outfit · max 1"),
+    pants: tr("下装 · 最多 1 件", "Bottoms · max 1"),
+    footwear: tr("鞋子 · 最多 1 件", "Shoes · max 1"),
+    accessory: tr("配饰 · 最多 2 件", "Accessory · max 2"),
+  };
+  const decorationSlotLabel: Record<string, string> = {
+    furniture: tr("家具", "Furniture"),
+    plant: tr("绿植", "Plant"),
+    scenery: tr("布景", "Scenery"),
+  };
+
   const handleTitleTap = () => {
     const now = Date.now();
     const t = titleTapRef.current;
@@ -173,14 +175,18 @@ export default function Garden() {
       t.count = 0;
       setSecretPanel(true);
       setResetArmed(false);
-      setFeedMsg("🤫 管理面板已开启");
+      setFeedMsg(tr("🤫 管理面板已开启", "🤫 Admin panel opened"));
     }
   };
 
   const handleUnlockAll = () => {
     const added = unlockAllContent();
     setSecretPanel(false);
-    setFeedMsg(added > 0 ? `🎉 一键解锁完成！新增 ${added} 项内容` : "已经全部解锁啦～");
+    setFeedMsg(
+      added > 0
+        ? tr(`🎉 一键解锁完成！新增 ${added} 项内容`, `🎉 Unlocked everything! ${added} new items`)
+        : tr("已经全部解锁啦～", "Already all unlocked~")
+    );
   };
 
   const handleResetAll = async () => {
@@ -192,7 +198,7 @@ export default function Garden() {
     setSecretPanel(false);
     setResetArmed(false);
     setSelectedParkId(null);
-    setFeedMsg("🌱 已重置全部数据，从零开始");
+    setFeedMsg(tr("🌱 已重置全部数据，从零开始", "🌱 All data reset, starting fresh"));
   };
 
   // Keyboard shortcuts (user's hidden keys): U = unlock all, R = reset all
@@ -226,26 +232,28 @@ export default function Garden() {
         const added = unlockAllContent();
         setSecretPanel(false);
         setFeedMsg(
-          added > 0 ? `🎉 一键解锁完成！新增 ${added} 项内容` : "已经全部解锁啦～"
+          added > 0
+            ? tr(`🎉 一键解锁完成！新增 ${added} 项内容`, `🎉 Unlocked everything! ${added} new items`)
+            : tr("已经全部解锁啦～", "Already all unlocked~")
         );
       } else if (key === "r") {
         e.preventDefault();
         if (!resetArmedRef.current) {
           setResetArmed(true);
-          setFeedMsg("⚠️ 再按一次 R 确认重置全部数据");
+          setFeedMsg(tr("⚠️ 再按一次 R 确认重置全部数据", "⚠️ Press R again to confirm full reset"));
         } else {
           deleteAllData();
           setSecretPanel(false);
           setResetArmed(false);
           setSelectedParkId(null);
-          setFeedMsg("🌱 已重置全部数据，从零开始");
+          setFeedMsg(tr("🌱 已重置全部数据，从零开始", "🌱 All data reset, starting fresh"));
         }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tr]);
 
   // Calculate unlocked buddy parks from raw state (avoid selector returning a new array)
   const unlockedBuddyParks = useMemo(
@@ -266,9 +274,11 @@ export default function Garden() {
 
   // All unlocked items - stabilize reference with useMemo
   const allItems = useMemo(() => getUnlockedItems(), [gardenItems, parks]);
-  const foodItems = useMemo(() => allItems.filter((i) => i.type === "food"), [allItems]);
-  const clothingItems = useMemo(() => allItems.filter((i) => i.type === "clothing"), [allItems]);
-  const decorationItems = useMemo(() => allItems.filter((i) => i.type === "decoration"), [allItems]);
+  // Display-ready (translated) items: wrap with trGameItem for lang-aware names
+  const allItemsT = useMemo(() => allItems.map((i) => trGameItem(i, lang)), [allItems, lang]);
+  const foodItems = useMemo(() => allItemsT.filter((i) => i.type === "food"), [allItemsT]);
+  const clothingItems = useMemo(() => allItemsT.filter((i) => i.type === "clothing"), [allItemsT]);
+  const decorationItems = useMemo(() => allItemsT.filter((i) => i.type === "decoration"), [allItemsT]);
 
   // Same species exists in multiple parks (different plant ids). Merge food
   // stock across same-name plants: display the summed count and feed from the
@@ -296,15 +306,15 @@ export default function Garden() {
   // may belong to a duplicate species that got merged — fall back by name.
   const resolveItem = useCallback(
     (id: string): GameItem | null => {
-      const direct = allItems.find((i) => i.id === id);
+      const direct = allItemsT.find((i) => i.id === id);
       if (direct) return direct;
       for (const park of parks) {
         const plant = park.plants.find((p) => p.id === id);
-        if (plant) return allItems.find((i) => i.name === plant.name) ?? null;
+        if (plant) return allItemsT.find((i) => i.name === plant.name) ?? null;
       }
       return null;
     },
-    [allItems, parks]
+    [allItemsT, parks]
   );
 
   // Equipped clothing SVGs for the current character
@@ -347,11 +357,12 @@ export default function Garden() {
   const handleToggleDecoration = (itemId: string) => {
     if (!selectedParkId) return;
     const result = toggleEquipDecoration(selectedParkId, itemId);
-    const item = allItems.find((i) => i.id === itemId);
+    const item = allItemsT.find((i) => i.id === itemId);
+    const itemName = item?.name ?? tr("装饰", "a decoration");
     if (result.equipped) {
-      setFeedMsg(`🪴 已把「${item?.name ?? "装饰"}」搬进小屋`);
+      setFeedMsg(tr(`🪴 已把「${itemName}」搬进小屋`, `🪴 Moved “${itemName}” into the little home`));
     } else {
-      setFeedMsg(`已收起「${item?.name ?? "装饰"}」`);
+      setFeedMsg(tr(`已收起「${itemName}」`, `Put away “${itemName}”`));
     }
     // Scroll the scene into view so the placement change is visible
     requestAnimationFrame(() => {
@@ -370,14 +381,19 @@ export default function Garden() {
             onClick={handleTitleTap}
             className="font-display text-3xl text-sage-800 select-none"
           >
-            伙伴小屋
+            {tr("伙伴小屋", "Buddy Home")}
           </h1>
-          <p className="text-sm text-sage-500 mt-1">装扮你的 ParkBuddy，喂喂它、给它穿衣服、布置小家</p>
+          <p className="text-sm text-sage-500 mt-1">
+            {tr(
+              "装扮你的 ParkBuddy，喂喂它、给它穿衣服、布置小家",
+              "Dress up your ParkBuddy — feed it, dress it up, and decorate its little home"
+            )}
+          </p>
           {secretPanel && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs text-sage-400">🤫 管理面板</span>
+              <span className="text-xs text-sage-400">{tr("🤫 管理面板", "🤫 Admin panel")}</span>
               <button onClick={handleUnlockAll} className="btn-secondary !py-1.5 !px-3 text-xs">
-                🔓 解锁全部
+                {tr("🔓 解锁全部", "🔓 Unlock all")}
               </button>
               <button
                 onClick={handleResetAll}
@@ -387,7 +403,7 @@ export default function Garden() {
                     : "btn-secondary !py-1.5 !px-3 text-xs"
                 }
               >
-                {resetArmed ? "⚠️ 再点一次确认重置" : "🔄 重置全部数据"}
+                {resetArmed ? tr("⚠️ 再点一次确认重置", "⚠️ Tap again to confirm reset") : tr("🔄 重置全部数据", "🔄 Reset all data")}
               </button>
               <button
                 onClick={() => {
@@ -396,7 +412,7 @@ export default function Garden() {
                 }}
                 className="btn-secondary !py-1.5 !px-3 text-xs"
               >
-                收起
+                {tr("收起", "Hide")}
               </button>
             </div>
           )}
@@ -405,12 +421,15 @@ export default function Garden() {
           <div className="w-24 h-24 rounded-full bg-sage-100 flex items-center justify-center mb-4 animate-sway">
             <Sprout className="w-10 h-10 text-sage-400" />
           </div>
-          <p className="text-sage-600 mb-1">还没有伙伴</p>
+          <p className="text-sage-600 mb-1">{tr("还没有伙伴", "No buddies yet")}</p>
           <p className="text-sm text-sage-400 mb-6">
-            去公园探索、发现植物，或者开始一次公园访问，就能解锁你的自然伙伴！
+            {tr(
+              "去公园探索、发现植物，或者开始一次公园访问，就能解锁你的自然伙伴！",
+              "Explore parks, discover plants, or start a park visit to unlock your nature buddies!"
+            )}
           </p>
           <button onClick={() => navigate("/explore")} className="btn-primary">
-            去探索
+            {tr("去探索", "Go Explore")}
           </button>
         </div>
       </div>
@@ -424,18 +443,24 @@ export default function Garden() {
           onClick={handleTitleTap}
           className="font-display text-3xl text-sage-800 select-none"
         >
-          伙伴小屋
+          {tr("伙伴小屋", "Buddy Home")}
         </h1>
         <p className="text-sm text-sage-500 mt-1">
-          喂食、换装、布置小家，陪伴你的 ParkBuddy 长大
+          {tr(
+            "喂食、换装、布置小家，陪伴你的 ParkBuddy 长大",
+            "Feed, dress up and decorate — grow together with your ParkBuddy"
+          )}
         </p>
         {secretPanel && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-xs text-sage-400">
-              🤫 管理面板（快捷键：U 解锁 · R 连按两次重置）
+              {tr(
+                "🤫 管理面板（快捷键：U 解锁 · R 连按两次重置）",
+                "🤫 Admin panel (shortcuts: U to unlock · press R twice to reset)"
+              )}
             </span>
             <button onClick={handleUnlockAll} className="btn-secondary !py-1.5 !px-3 text-xs">
-              🔓 解锁全部
+              {tr("🔓 解锁全部", "🔓 Unlock all")}
             </button>
             <button
               onClick={handleResetAll}
@@ -445,7 +470,7 @@ export default function Garden() {
                   : "btn-secondary !py-1.5 !px-3 text-xs"
               }
             >
-              {resetArmed ? "⚠️ 再点一次确认重置" : "🔄 重置全部数据"}
+              {resetArmed ? tr("⚠️ 再点一次确认重置", "⚠️ Tap again to confirm reset") : tr("🔄 重置全部数据", "🔄 Reset all data")}
             </button>
             <button
               onClick={() => {
@@ -454,7 +479,7 @@ export default function Garden() {
               }}
               className="btn-secondary !py-1.5 !px-3 text-xs"
             >
-              收起
+              {tr("收起", "Hide")}
             </button>
           </div>
         )}
@@ -476,25 +501,25 @@ export default function Garden() {
                 <p className="text-2xl font-display text-sage-700">
                   {unlockedBuddyParks.length}
                 </p>
-                <p className="text-xs text-sage-400">伙伴</p>
+                <p className="text-xs text-sage-400">{tr("伙伴", "Buddies")}</p>
               </div>
               <div>
                 <p className="text-2xl font-display text-sage-700">
                   {allItems.length}
                 </p>
-                <p className="text-xs text-sage-400">装扮物品</p>
+                <p className="text-xs text-sage-400">{tr("装扮物品", "Items")}</p>
               </div>
               <div>
                 <p className="text-2xl font-display text-sage-700">
                   {Object.values(foodInventory).reduce((a, b) => a + b, 0)}
                 </p>
-                <p className="text-xs text-sage-400">食物</p>
+                <p className="text-xs text-sage-400">{tr("食物", "Food")}</p>
               </div>
             </div>
           </div>
 
           {/* Buddy list */}
-          <h2 className="font-serif text-lg text-sage-700 mb-3">选择伙伴</h2>
+          <h2 className="font-serif text-lg text-sage-700 mb-3">{tr("选择伙伴", "Choose a Buddy")}</h2>
           <div className="space-y-3">
             {unlockedBuddyParks.map((parkId) => {
               const park = parks.find((p) => p.id === parkId);
@@ -502,7 +527,7 @@ export default function Garden() {
               const char = getCharacter(parkId);
               const hunger = char?.hunger ?? 80;
               const hungerEmoji = getHungerEmoji(hunger);
-              const hungerLabel = getHungerLabel(hunger);
+              const hungerLabel = hungerLabelFor(hunger);
               return (
                 <button
                   key={parkId}
@@ -559,7 +584,7 @@ export default function Garden() {
             return (
               <div className="mt-6">
                 <h2 className="font-serif text-lg text-sage-700 mb-3">
-                  Locked Buddies
+                  {tr("未解锁的伙伴", "Locked Buddies")}
                 </h2>
                 <div className="space-y-2">
                   {lockedParks.map((park) => (
@@ -575,7 +600,7 @@ export default function Garden() {
                           {park.buddy.name}
                         </p>
                         <p className="text-xs text-sage-400">
-                          {park.name} · 去探索公园解锁
+                          {park.name} · {tr("去探索公园解锁", "explore the park to unlock")}
                         </p>
                       </div>
                     </div>
@@ -595,7 +620,7 @@ export default function Garden() {
             className="btn-ghost text-sm text-sage-500 mb-3"
           >
             <ChevronRight className="w-4 h-4 rotate-180" />
-            返回伙伴列表
+            {tr("返回伙伴列表", "Back to buddy list")}
           </button>
 
           {/* Character home scene */}
@@ -608,7 +633,8 @@ export default function Garden() {
             <div className="flex flex-col items-center pt-4 pb-2">
               <p className="text-xs text-sage-400 mb-2 flex items-center gap-1">
                 <Home className="w-3 h-3" />
-                {selectedPark.buddy.name}'s Home
+                {selectedPark.buddy.name}
+                {tr("的小屋", "'s Home")}
               </p>
               <CharacterScene
                 parkId={selectedPark.id}
@@ -631,11 +657,11 @@ export default function Garden() {
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs text-sage-600 flex items-center gap-1">
                   <Soup className="w-3.5 h-3.5" style={{ color: selectedPark.themeColor }} />
-                  Fullness
+                  {tr("饱腹感", "Fullness")}
                 </span>
                 <span className="text-xs text-sage-500">
                   {getHungerEmoji(displayHunger)}{" "}
-                  {displayHunger}/100 · {getHungerLabel(displayHunger)}
+                  {displayHunger}/100 · {hungerLabelFor(displayHunger)}
                 </span>
               </div>
               <div className="h-2.5 bg-cream-200 rounded-full overflow-hidden">
@@ -655,7 +681,10 @@ export default function Garden() {
               </div>
               {displayHunger < 20 && (
                 <p className="text-xs text-red-400 mt-1 text-center animate-pulse">
-                  {selectedPark.buddy.name}饿扁了！快喂点吃的吧！
+                  {tr(
+                    `${selectedPark.buddy.name}饿扁了！快喂点吃的吧！`,
+                    `${selectedPark.buddy.name} is starving! Time for a snack!`
+                  )}
                 </p>
               )}
             </div>
@@ -684,7 +713,7 @@ export default function Garden() {
                 )}
               >
                 <Utensils className="w-4 h-4" />
-                Food ({Object.values(foodInventory).reduce((a, b) => a + b, 0)})
+                {tr("食物", "Food")} ({Object.values(foodInventory).reduce((a, b) => a + b, 0)})
               </button>
               <button
                 onClick={() => setActiveTab("clothing")}
@@ -696,7 +725,7 @@ export default function Garden() {
                 )}
               >
                 <Shirt className="w-4 h-4" />
-                Clothing ({clothingItems.length})
+                {tr("服饰", "Clothing")} ({clothingItems.length})
               </button>
               <button
                 onClick={() => setActiveTab("decoration")}
@@ -708,7 +737,7 @@ export default function Garden() {
                 )}
               >
                 <Home className="w-4 h-4" />
-                Decor ({decorationItems.length})
+                {tr("装饰", "Decor")} ({decorationItems.length})
               </button>
             </div>
 
@@ -717,7 +746,10 @@ export default function Garden() {
               <div>
                 {foodItems.length === 0 ? (
                   <p className="text-xs text-sage-400 text-center py-6">
-                    还没有食物！去公园发现常见植物就能获得食物
+                    {tr(
+                      "还没有食物！去公园发现常见植物就能获得食物",
+                      "No food yet! Discover common plants in the parks to gather food"
+                    )}
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -749,16 +781,16 @@ export default function Garden() {
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium text-sage-800 truncate">
-                                {item.name} Food
+                                {tr(`${item.name}（食物）`, `${item.name} Food`)}
                               </p>
                               <p className="text-xs" style={{ color: rarityColor(item.rarity) }}>
-                                Food item
+                                {tr("食物", "Food item")}
                               </p>
                             </div>
                           </div>
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-sage-400">
-                              Fullness +{item.satiety}
+                              {tr("饱腹感", "Fullness")} +{item.satiety}
                             </span>
                             <span className={cn("font-medium", count > 0 ? "text-sage-700" : "text-sage-300")}>
                               x{count}
@@ -770,7 +802,10 @@ export default function Garden() {
                   </div>
                 )}
                 <p className="text-xs text-sage-300 mt-2 text-center">
-                  发现常见植物可获得食物，伙伴饿了就喂它
+                  {tr(
+                    "发现常见植物可获得食物，伙伴饿了就喂它",
+                    "Discover common plants for food — feed your buddy whenever it's hungry"
+                  )}
                 </p>
               </div>
             )}
@@ -780,7 +815,10 @@ export default function Garden() {
               <div>
                 {clothingItems.length === 0 ? (
                   <p className="text-xs text-sage-400 text-center py-6">
-                    还没有服饰！去公园发现稀有植物就能获得服饰装扮
+                    {tr(
+                      "还没有服饰！去公园发现稀有植物就能获得服饰装扮",
+                      "No outfits yet! Discover rare plants in the parks to unlock clothing"
+                    )}
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -832,7 +870,7 @@ export default function Garden() {
                                         {item.name}
                                       </p>
                                       <p className="text-xs" style={{ color: rarityColor(item.rarity) }}>
-                                        {clothingSlotLabel[item.clothingSlot || ""]} · 服饰道具
+                                        {clothingSlotLabel[item.clothingSlot || ""]} · {tr("服饰道具", "Clothing")}
                                       </p>
                                     </div>
                                   </div>
@@ -841,7 +879,7 @@ export default function Garden() {
                                       className="text-xs px-2 py-0.5 rounded-full text-white text-center"
                                       style={{ backgroundColor: item.themeColor }}
                                     >
-                                      穿着中
+                                      {tr("穿着中", "Wearing")}
                                     </span>
                                   )}
                                 </button>
@@ -854,7 +892,10 @@ export default function Garden() {
                   </div>
                 )}
                 <p className="text-xs text-sage-300 mt-2 text-center">
-                  点击穿上/脱下 · 头饰服装下装鞋子各 1 件，配饰可 2 件
+                  {tr(
+                    "点击穿上/脱下 · 头饰服装下装鞋子各 1 件，配饰可 2 件",
+                    "Tap to wear or remove · 1 each for headwear, outfit, bottoms and shoes · up to 2 accessories"
+                  )}
                 </p>
               </div>
             )}
@@ -864,7 +905,10 @@ export default function Garden() {
               <div>
                 {decorationItems.length === 0 ? (
                   <p className="text-xs text-sage-400 text-center py-6">
-                    还没有装饰！去公园发现史诗植物就能获得小屋装饰
+                    {tr(
+                      "还没有装饰！去公园发现史诗植物就能获得小屋装饰",
+                      "No decorations yet! Discover epic plants in the parks to unlock home decor"
+                    )}
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -902,10 +946,13 @@ export default function Garden() {
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium text-sage-800 truncate">
-                                {item.name} {decorationSlotLabel[item.decorationSlot || ""]}
+                                {tr(
+                                  `${item.name}（${decorationSlotLabel[item.decorationSlot || ""]}）`,
+                                  `${item.name} ${decorationSlotLabel[item.decorationSlot || ""]}`
+                                )}
                               </p>
                               <p className="text-xs" style={{ color: rarityColor(item.rarity) }}>
-                                Home decor
+                                {tr("家居装饰", "Home decor")}
                               </p>
                             </div>
                           </div>
@@ -914,7 +961,7 @@ export default function Garden() {
                               className="text-xs px-2 py-0.5 rounded-full text-white text-center"
                               style={{ backgroundColor: item.themeColor }}
                             >
-                              Placed
+                              {tr("已摆放", "Placed")}
                             </span>
                           )}
                         </button>
@@ -923,7 +970,10 @@ export default function Garden() {
                   </div>
                 )}
                 <p className="text-xs text-sage-300 mt-2 text-center">
-                  点击装饰放进/移出伙伴的小家
+                  {tr(
+                    "点击装饰放进/移出伙伴的小家",
+                    "Tap to place or remove decor from your buddy's home"
+                  )}
                 </p>
               </div>
             )}
@@ -932,10 +982,13 @@ export default function Garden() {
           {/* Item collection progress */}
           <div className="card mb-4">
             <h3 className="font-serif text-base text-sage-700 mb-2">
-              Item Collection Progress
+              {tr("收集进度", "Item Collection Progress")}
             </h3>
             <p className="text-xs text-sage-400 mb-3">
-              Different parks have different plants. Common plants yield food, rare plants yield clothing, epic plants yield decor
+              {tr(
+                "不同公园有不同的植物。常见植物出食物，稀有植物出服饰，史诗植物出装饰",
+                "Different parks have different plants. Common plants yield food, rare plants yield clothing, epic plants yield decor"
+              )}
             </p>
             <div className="space-y-1.5">
               {parks.map((park) => {
@@ -990,7 +1043,7 @@ export default function Garden() {
             onClick={() => navigate("/explore")}
             className="btn-secondary w-full"
           >
-            去更多公园解锁伙伴
+            {tr("去更多公园解锁伙伴", "Visit more parks to unlock buddies")}
           </button>
         </div>
       )}

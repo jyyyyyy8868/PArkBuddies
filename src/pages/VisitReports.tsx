@@ -2,8 +2,8 @@
 // Both include a per-park duration breakdown (color bars), yearly report adds a monthly trend
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Footprints } from "lucide-react";
-import { useAppStore } from "@/store/useAppStore";
 import { useVisitStore } from "@/store/useVisitStore";
+import { useTr, useParks } from "@/i18n";
 import DemoBadge from "@/components/DemoBadge";
 import {
   formatDuration,
@@ -12,6 +12,8 @@ import {
   type ParkBreakdown,
 } from "@/lib/visitUtils";
 import { cn } from "@/lib/utils";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Period picker: prev/next arrows, next is disabled when it would exceed the current time */
 function PeriodPicker({
@@ -25,12 +27,13 @@ function PeriodPicker({
   onNext: () => void;
   nextDisabled: boolean;
 }) {
+  const tr = useTr();
   return (
     <div className="flex items-center justify-between mb-4">
       <button
         onClick={onPrev}
         className="btn-ghost px-3"
-        aria-label="上一期"
+        aria-label={tr("上一期", "Previous period")}
       >
         <ChevronLeft className="w-4 h-4" />
       </button>
@@ -39,7 +42,7 @@ function PeriodPicker({
         onClick={onNext}
         disabled={nextDisabled}
         className="btn-ghost px-3 disabled:opacity-30"
-        aria-label="下一期"
+        aria-label={tr("下一期", "Next period")}
       >
         <ChevronRight className="w-4 h-4" />
       </button>
@@ -49,6 +52,7 @@ function PeriodPicker({
 
 /** Per-park duration breakdown (color bars, widths scaled against the largest value) */
 function ParkBreakdownList({ breakdown }: { breakdown: ParkBreakdown[] }) {
+  const tr = useTr();
   const maxSeconds = Math.max(...breakdown.map((b) => b.totalSeconds));
   return (
     <div className="space-y-3">
@@ -60,12 +64,12 @@ function ParkBreakdownList({ breakdown }: { breakdown: ParkBreakdown[] }) {
                 className="w-2.5 h-2.5 rounded-full flex-shrink-0"
                 style={{ backgroundColor: b.park?.themeColor ?? "#7C9885" }}
               />
-              <span className="text-sm text-sage-800 truncate">{b.park?.name ?? "未知公园"}</span>
+              <span className="text-sm text-sage-800 truncate">{b.park?.name ?? tr("未知公园", "Unknown park")}</span>
               {b.isDemo && <DemoBadge />}
             </div>
             <span className="text-sm text-sage-600 flex-shrink-0">
               {formatDuration(b.totalSeconds)}
-              <span className="text-xs text-sage-400 ml-1">{b.visitCount} 次</span>
+              <span className="text-xs text-sage-400 ml-1">{tr(`${b.visitCount} 次`, `${b.visitCount} visits`)}</span>
             </span>
           </div>
           <div className="h-2.5 rounded-full bg-sage-50 overflow-hidden">
@@ -103,7 +107,8 @@ function pad2(n: number): string {
 // ===========================================================================
 
 export function MonthlyReport() {
-  const parks = useAppStore((s) => s.parks);
+  const tr = useTr();
+  const parks = useParks();
   const visits = useVisitStore((s) => s.visits);
 
   const now = new Date();
@@ -129,34 +134,34 @@ export function MonthlyReport() {
   return (
     <div>
       <PeriodPicker
-        label={`${year}年${month}月`}
+        label={tr(`${year}年${month}月`, `${MONTHS[month - 1]} ${year}`)}
         onPrev={() => shiftMonth(-1)}
         onNext={() => shiftMonth(1)}
         nextDisabled={ym >= currentYm}
       />
 
       {totalVisits === 0 ? (
-        <EmptyReport text="这个月还没有公园记录" />
+        <EmptyReport text={tr("这个月还没有公园记录", "No park visits recorded this month yet")} />
       ) : (
         <>
           {/* Total card */}
           <div className="card mb-4 flex items-stretch gap-3">
             <div className="flex-1 flex flex-col justify-center">
-              <p className="text-xs text-sage-400 mb-1">本月总时长</p>
+              <p className="text-xs text-sage-400 mb-1">{tr("本月总时长", "Total time this month")}</p>
               <p className="font-display text-2xl text-sage-800">
                 {formatDuration(totalSeconds)}
               </p>
             </div>
             <div className="w-px bg-sage-100" />
             <div className="flex-1 flex flex-col justify-center items-end">
-              <p className="text-xs text-sage-400 mb-1">入园 {totalVisits} 次</p>
-              <p className="text-sm text-sage-600">去过 {breakdown.length} 个公园</p>
+              <p className="text-xs text-sage-400 mb-1">{tr(`入园 ${totalVisits} 次`, `${totalVisits} visits`)}</p>
+              <p className="text-sm text-sage-600">{tr(`去过 ${breakdown.length} 个公园`, `${breakdown.length} parks visited`)}</p>
             </div>
           </div>
 
           {/* Per-park breakdown */}
           <div className="card">
-            <h4 className="text-sm font-medium text-sage-700 mb-3">各公园停留时长</h4>
+            <h4 className="text-sm font-medium text-sage-700 mb-3">{tr("各公园停留时长", "Time at each park")}</h4>
             <ParkBreakdownList breakdown={breakdown} />
           </div>
         </>
@@ -170,7 +175,8 @@ export function MonthlyReport() {
 // ===========================================================================
 
 export function YearlyReport() {
-  const parks = useAppStore((s) => s.parks);
+  const tr = useTr();
+  const parks = useParks();
   const visits = useVisitStore((s) => s.visits);
 
   const currentYear = String(new Date().getFullYear());
@@ -191,34 +197,34 @@ export function YearlyReport() {
   return (
     <div>
       <PeriodPicker
-        label={`${year}年`}
+        label={tr(`${year}年`, String(year))}
         onPrev={() => setYear(String(Number(year) - 1))}
         onNext={() => setYear(String(Number(year) + 1))}
         nextDisabled={Number(year) >= Number(currentYear)}
       />
 
       {totalVisits === 0 ? (
-        <EmptyReport text="这一年还没有公园记录" />
+        <EmptyReport text={tr("这一年还没有公园记录", "No park visits recorded this year yet")} />
       ) : (
         <>
           {/* Total card */}
           <div className="card mb-4 flex items-stretch gap-3">
             <div className="flex-1 flex flex-col justify-center">
-              <p className="text-xs text-sage-400 mb-1">今年总时长</p>
+              <p className="text-xs text-sage-400 mb-1">{tr("今年总时长", "Total time this year")}</p>
               <p className="font-display text-2xl text-sage-800">
                 {formatDuration(totalSeconds)}
               </p>
             </div>
             <div className="w-px bg-sage-100" />
             <div className="flex-1 flex flex-col justify-center items-end">
-              <p className="text-xs text-sage-400 mb-1">入园 {totalVisits} 次</p>
-              <p className="text-sm text-sage-600">去过 {breakdown.length} 个公园</p>
+              <p className="text-xs text-sage-400 mb-1">{tr(`入园 ${totalVisits} 次`, `${totalVisits} visits`)}</p>
+              <p className="text-sm text-sage-600">{tr(`去过 ${breakdown.length} 个公园`, `${breakdown.length} parks visited`)}</p>
             </div>
           </div>
 
           {/* Monthly trend */}
           <div className="card mb-4">
-            <h4 className="text-sm font-medium text-sage-700 mb-3">每月停留时长</h4>
+            <h4 className="text-sm font-medium text-sage-700 mb-3">{tr("每月停留时长", "Time each month")}</h4>
             <div className="flex items-end gap-1.5 h-24">
               {monthSeconds.slice(1).map((seconds, i) => (
                 <div key={i} className="flex-1 flex flex-col items-center gap-1">
@@ -230,7 +236,7 @@ export function YearlyReport() {
                     style={{
                       height: `${Math.max(6, (seconds / maxMonthSeconds) * 80)}px`,
                     }}
-                    title={`${i + 1}月 ${formatDuration(seconds)}`}
+                    title={tr(`${i + 1}月 ${formatDuration(seconds)}`, `${MONTHS[i]} · ${formatDuration(seconds)}`)}
                   />
                   <span className="text-[10px] text-sage-400">{i + 1}</span>
                 </div>
@@ -240,7 +246,7 @@ export function YearlyReport() {
 
           {/* Per-park breakdown */}
           <div className="card">
-            <h4 className="text-sm font-medium text-sage-700 mb-3">各公园停留时长</h4>
+            <h4 className="text-sm font-medium text-sage-700 mb-3">{tr("各公园停留时长", "Time at each park")}</h4>
             <ParkBreakdownList breakdown={breakdown} />
           </div>
         </>
