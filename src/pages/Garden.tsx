@@ -195,6 +195,58 @@ export default function Garden() {
     setFeedMsg("🌱 已重置全部数据，从零开始");
   };
 
+  // Keyboard shortcuts (user's hidden keys): U = unlock all, R = reset all
+  // (press twice to confirm). Guarded against typing in inputs.
+  const resetArmedRef = useRef(false);
+  useEffect(() => {
+    resetArmedRef.current = resetArmed;
+  }, [resetArmed]);
+  // Auto-disarm the reset confirm after 6s
+  useEffect(() => {
+    if (!resetArmed) return;
+    const t = setTimeout(() => setResetArmed(false), 6000);
+    return () => clearTimeout(t);
+  }, [resetArmed]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "u") {
+        e.preventDefault();
+        const added = unlockAllContent();
+        setSecretPanel(false);
+        setFeedMsg(
+          added > 0 ? `🎉 一键解锁完成！新增 ${added} 项内容` : "已经全部解锁啦～"
+        );
+      } else if (key === "r") {
+        e.preventDefault();
+        if (!resetArmedRef.current) {
+          setResetArmed(true);
+          setFeedMsg("⚠️ 再按一次 R 确认重置全部数据");
+        } else {
+          deleteAllData();
+          setSecretPanel(false);
+          setResetArmed(false);
+          setSelectedParkId(null);
+          setFeedMsg("🌱 已重置全部数据，从零开始");
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Calculate unlocked buddy parks from raw state (avoid selector returning a new array)
   const unlockedBuddyParks = useMemo(
     () => gardenItems.filter((g) => g.sourceType === "buddy").map((g) => g.parkId),
@@ -379,7 +431,9 @@ export default function Garden() {
         </p>
         {secretPanel && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-sage-400">🤫 管理面板</span>
+            <span className="text-xs text-sage-400">
+              🤫 管理面板（快捷键：U 解锁 · R 连按两次重置）
+            </span>
             <button onClick={handleUnlockAll} className="btn-secondary !py-1.5 !px-3 text-xs">
               🔓 解锁全部
             </button>
