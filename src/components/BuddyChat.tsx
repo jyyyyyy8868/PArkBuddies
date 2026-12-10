@@ -11,6 +11,7 @@ import {
   saveAIConfig,
   type AIConfig,
   type ChatMessage,
+  type ReplyMode,
 } from "@/lib/buddyChat";
 import { useResearchStore } from "@/store/useResearchStore";
 
@@ -28,6 +29,14 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
     () => loadAIConfig() ?? { apiKey: "", baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat" }
   );
   const listRef = useRef<HTMLDivElement>(null);
+  // Reply source of the latest buddy message (for the header indicator)
+  const [lastMode, setLastMode] = useState<ReplyMode | null>(null);
+
+  const modeLabel = loadAIConfig()
+    ? "专属 AI 模式（自定义接口）"
+    : lastMode === "local"
+      ? "离线伙伴模式（云端 AI 暂不可用）"
+      : "云端 AI 模式 · 无需密钥";
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
@@ -44,7 +53,13 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
     try {
       const { text: reply, mode } = await getBuddyReply(next);
       researchLog("ai_chat_message", { mode, length: trimmed.length });
-      setMessages((prev) => [...prev, { role: "buddy", text: reply, ts: Date.now() }]);
+      setLastMode(mode);
+      // Transparency: if we fell back to the offline engine (cloud rate-limited)
+      const finalText =
+        mode === "local" && !loadAIConfig()
+          ? `${reply}\n\n（云端 AI 这会儿限流了，先由离线伙伴回复；等几十秒再发，AI 会回来）`
+          : reply;
+      setMessages((prev) => [...prev, { role: "buddy", text: finalText, ts: Date.now() }]);
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -67,9 +82,7 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
             </span>
             <div>
               <p className="text-sm font-medium text-sage-800 leading-tight">ParkBuddy 自然伙伴</p>
-              <p className="text-[10px] text-sage-400 leading-tight">
-                {loadAIConfig() ? "AI 对话模式" : "离线伙伴模式 · 可在设置接入 AI"}
-              </p>
+              <p className="text-[10px] text-sage-400 leading-tight">{modeLabel}</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -90,7 +103,8 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
         {showSettings && (
           <div className="px-5 py-3 bg-cream-200/60 border-b border-sage-100 space-y-2">
             <p className="text-[11px] text-sage-500">
-              接入真 AI（可选）：填入 OpenAI 兼容接口的密钥即可，密钥只保存在本机。留空则使用离线伙伴模式。
+              默认使用免费云端 AI（无需密钥）。如果想要更稳定的专属 AI，可以填入自己 OpenAI
+              兼容接口的密钥（如 DeepSeek / OpenAI），密钥只保存在本机。
             </p>
             <input
               type="password"
@@ -123,8 +137,8 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
                     {
                       role: "buddy",
                       text: config.apiKey
-                        ? "好耶，我升级成 AI 大脑啦 ✨ 有什么想问的尽管来～"
-                        : "好，回到离线模式也一样陪你聊 🌿",
+                        ? "好耶，我升级成你的专属 AI 啦 ✨ 有什么想问的尽管来～"
+                        : "好，回到免费云端 AI 模式 🌿 一样随时陪你聊",
                       ts: Date.now(),
                     },
                   ]);

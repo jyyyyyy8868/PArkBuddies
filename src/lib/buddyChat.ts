@@ -1,11 +1,12 @@
 // Buddy chat — ParkBuddy's chat brain for the "今日自然体验" section.
 //
-// Two modes:
-// 1. Offline (default): a local keyword-based warm companion engine. Works
-//    anywhere with no key; clearly the demo mode.
-// 2. Real AI (optional): if the user configures an API key (OpenAI-compatible
-//    chat completions endpoint, e.g. DeepSeek), replies come from the model
-//    with the ParkBuddy persona. Key is stored locally only.
+// Reply sources (in priority order):
+// 1. Custom AI: if the user configures an API key (OpenAI-compatible endpoint,
+//    e.g. DeepSeek) — key stored locally only.
+// 2. Free cloud AI: Pollinations text API (no key required), default mode.
+// 3. Offline fallback: local keyword-based warm companion engine, used only
+//    when the network/AI is unavailable.
+export type ReplyMode = "custom" | "cloud" | "local";
 
 export interface ChatMessage {
   role: "user" | "buddy";
@@ -145,13 +146,23 @@ const RULES: Rule[] = [
   },
 ];
 
-const DEFAULT_REPLIES = [
-  "嗯嗯，我在听 🌿 多说一点？",
-  "这个话题我喜欢 ✨ 那你觉得呢？",
-  "谢谢你愿意跟我说这些 💚 要不要聊聊今天在户外看到的小东西？",
-  "有意思呀 🍃 说到自然，你最近有没有注意到什么小小的变化？比如新开的花，或者变黄的叶子？",
-  "我在认真听呢。慢慢说，不着急 🌱",
-];
+/** Reflective follow-up used when no rule matched: quote the user's words so
+ *  the reply feels like it's actually about what they said, not a random line. */
+function reflectiveReply(text: string): string {
+  const short =
+    text.length > 16 ? `${text.slice(0, 16)}…` : text;
+  const openers = [
+    `你说的「${short}」，我记在心里了 🌿`,
+    `原来是这样呀，关于「${short}」…`,
+    `听到你说「${short}」，我在认真想呢 🍃`,
+  ];
+  const followUps = [
+    "可以再多讲一点点吗？我很想弄明白你的意思。",
+    "如果是我的话，可能会先去自然里走一圈再想想 🍃 你怎么看？",
+    "这让我想起公园里的变化——你觉得它跟今天的心情有关系吗？",
+  ];
+  return `${openers[Math.floor(Math.random() * openers.length)]}${followUps[Math.floor(Math.random() * followUps.length)]}`;
+}
 
 function offlineReply(text: string): string {
   const t = text.toLowerCase();
@@ -160,7 +171,7 @@ function offlineReply(text: string): string {
       return rule.replies[Math.floor(Math.random() * rule.replies.length)];
     }
   }
-  return DEFAULT_REPLIES[Math.floor(Math.random() * DEFAULT_REPLIES.length)];
+  return reflectiveReply(text);
 }
 
 // ---------------------------------------------------------------------------
@@ -176,17 +187,49 @@ export function buddyGreeting(): string {
   return "晚上好 🌙 傍晚的公园很安静，想聊聊今天的事吗？";
 }
 
-export async function getBuddyReply(
-  history: ChatMessage[]
-): Promise<{ text: string; mode: "ai" | "local" }> {
-  const config = loadAIConfig();
-  if (!config) {
-    // Small delay so it feels like the buddy is thinking
-    await new Promise((r) => setTimeout(r, 500 + Math.random() * 400));
-    const last = history[history.length - 1];
-    return { text: offlineReply(last?.text ?? ""), mode: "local" };
-  }
+/** Build the message array sent to AI endpoints */
+function buildAiMessages(history: ChatMessage[]) {
+  return [
+    { role: "system", content: SYSTEM_PROMPT },
+    ...history.slice(-12).map((m) => ({
+      role: m.role === "buddy" ? ("assistant" as const) : ("user" as const),
+      content: m.text,
+    })),
+  ];
+}
 
+/** Free cloud AI via Pollinations text API (no API key needed).
+ *  Note: the POST /openai endpoint requires a Turnstile token in browsers,
+ *  so we use the GET endpoint which allows anonymous browser calls but is
+ *  rate-limited (~1 reply / 45s per IP). */
+async function cloudReply(history: ChatMessage[]): Promise<string> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 30000);
+  try {
+    const prompt = history
+      .slice(-8)
+      .map((m) => (m.role === "user" ? `用户: ${m.text}` : `ParkBuddy: ${m.text}`))
+      .join("\n");
+    const res = await fetch(
+      `https://text.pollinations.ai/${encodeURIComponent(prompt)}?system=${encodeURIComponent(SYSTEM_PROMPT)}&model=openai&referrer=parkbuddies`,
+      { signal: controller.signal }
+    );
+    if (!res.ok) throw new Error(`cloud API ${res.status}`);
+    const text = (await res.text()).trim();
+    if (!text) throw new Error("empty reply");
+    return text;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/** Custom OpenAI-compatible endpoint with the user's own key */
+async function customReply(
+  config: AIConfig,
+  history: ChatMessage[]
+): Promise<string> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 25000);
   try {
     const res = await fetch(`${config.baseURL}/chat/completions`, {
       method: "POST",
@@ -196,28 +239,42 @@ export async function getBuddyReply(
       },
       body: JSON.stringify({
         model: config.model,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          ...history.slice(-12).map((m) => ({
-            role: m.role === "buddy" ? "assistant" : "user",
-            content: m.text,
-          })),
-        ],
+        messages: buildAiMessages(history),
         temperature: 0.8,
-        max_tokens: 200,
+        max_tokens: 300,
       }),
+      signal: controller.signal,
     });
     if (!res.ok) throw new Error(`AI API ${res.status}`);
     const data = await res.json();
     const text = data?.choices?.[0]?.message?.content?.trim();
     if (!text) throw new Error("empty reply");
-    return { text, mode: "ai" };
-  } catch {
-    // API failed — fall back to the offline companion so the chat never breaks
-    const last = history[history.length - 1];
-    return {
-      text: offlineReply(last?.text ?? ""),
-      mode: "local",
-    };
+    return text;
+  } finally {
+    window.clearTimeout(timer);
   }
+}
+
+export async function getBuddyReply(
+  history: ChatMessage[]
+): Promise<{ text: string; mode: ReplyMode }> {
+  const config = loadAIConfig();
+  // 1) User's own AI endpoint (most reliable, respects their quota)
+  if (config) {
+    try {
+      return { text: await customReply(config, history), mode: "custom" };
+    } catch {
+      // fall through to cloud AI
+    }
+  }
+  // 2) Free cloud AI (default, no key)
+  try {
+    return { text: await cloudReply(history), mode: "cloud" };
+  } catch {
+    // fall through to offline companion
+  }
+  // 3) Offline warm companion — never break the chat
+  await new Promise((r) => setTimeout(r, 400 + Math.random() * 300));
+  const last = history[history.length - 1];
+  return { text: offlineReply(last?.text ?? ""), mode: "local" };
 }
