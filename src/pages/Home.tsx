@@ -15,7 +15,9 @@ import {
   Leaf,
   Gift,
   Camera,
+  MessageCircle,
 } from "lucide-react";
+import BuddyChat from "@/components/BuddyChat";
 import { useAppStore } from "@/store/useAppStore";
 import { useVisitStore, liveVisitMs } from "@/store/useVisitStore";
 import { useResearchStore } from "@/store/useResearchStore";
@@ -280,6 +282,7 @@ export default function Home() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   // Optional feeling note written while doing the tip task
   const [note, setNote] = useState("");
+  const [showChat, setShowChat] = useState(false);
   const tipKind = tipAction(tip);
 
   const now = Date.now();
@@ -768,6 +771,23 @@ export default function Home() {
           </p>
         )}
       </section>
+
+      {/* Chat with ParkBuddy */}
+      <button
+        onClick={() => setShowChat(true)}
+        className="w-full flex items-center gap-3 card !p-4 text-left active:scale-[0.98] transition-transform"
+      >
+        <span className="w-10 h-10 rounded-full bg-sage-100 flex items-center justify-center text-lg flex-shrink-0 animate-breathe">
+          🌿
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-sage-800">和自然伙伴聊聊</p>
+          <p className="text-xs text-sage-400">有问题随时问，或者单纯想找人说说也行</p>
+        </div>
+        <MessageCircle className="w-4 h-4 text-sage-400 flex-shrink-0" />
+      </button>
+
+      {showChat && <BuddyChat onClose={() => setShowChat(false)} />}
 
       {/* Tip collection strip */}
       {tipRecords.length > 0 && (

@@ -20,7 +20,8 @@ export type ResearchEventType =
   | "tip_skipped"
   | "survey_submitted"
   | "visit_photo"
-  | "mood_added";
+  | "mood_added"
+  | "ai_chat_message";
 
 export interface ResearchEvent {
   /** Event timestamp */
