@@ -23,6 +23,7 @@ import BuddyIllustration from "@/components/BuddyIllustration";
 import SvgDisplay from "@/components/SvgDisplay";
 import type { GameItem } from "@/models/types";
 import { rarityLabel, rarityColor } from "@/data/itemProperties";
+import { getBuddyFit, SLOT_ANCHOR_Y } from "@/data/buddyFit";
 import { cn } from "@/lib/utils";
 
 function getHungerEmoji(hunger: number): string {
@@ -65,15 +66,19 @@ const decorationSlotLabel: Record<string, string> = {
   scenery: "布景",
 };
 
-/** Character home scene: layered overlay (background + decor + character + clothing) */
+/** Character home scene: layered overlay (background + decor + character + clothing).
+ *  Clothing items are fitted to THIS buddy's body via buddyFit transforms,
+ *  so hats sit on the head, pants on the legs, shoes on the feet — every IP. */
 function CharacterScene({
+  parkId,
   buddySvg,
   clothingSvgs,
   decorationSvgs,
   themeColor,
 }: {
+  parkId: string;
   buddySvg: string;
-  clothingSvgs: string[];
+  clothingSvgs: { svg: string; slot: string }[];
   decorationSvgs: string[];
   themeColor: string;
 }) {
@@ -91,9 +96,19 @@ function CharacterScene({
     ? `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;position:absolute;top:0;left:0">${decorationSvgs.join("\n")}</svg>`
     : "";
 
+  // Fit each equipped clothing item to this buddy's body shape:
+  // wrap the item group so the canonical slot anchor lands on the buddy's anchor
+  const fit = getBuddyFit(parkId);
+  const fittedClothing = clothingSvgs.map(({ svg, slot }) => {
+    const anchor = SLOT_ANCHOR_Y[slot] ?? 52;
+    const slotFit = (fit as unknown as Record<string, { y: number; s: number }>)[slot];
+    const { y, s } = slotFit ?? { y: anchor, s: 1 };
+    return `<g transform="translate(50 ${y}) scale(${s}) translate(-50 ${-anchor})">${svg}</g>`;
+  });
+
   // Clothing SVG (above character)
-  const clothingLayer = clothingSvgs.length > 0
-    ? `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;position:absolute;top:0;left:0">${clothingSvgs.join("\n")}</svg>`
+  const clothingLayer = fittedClothing.length > 0
+    ? `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;position:absolute;top:0;left:0">${fittedClothing.join("\n")}</svg>`
     : "";
 
   return (
@@ -178,8 +193,8 @@ export default function Garden() {
     return selectedCharacter.equippedClothingIds
       .map((id) => allItems.find((i) => i.id === id))
       .filter((i): i is GameItem => i !== null)
-      .map((i) => i.decorationSvg || "")
-      .filter((s) => s !== "");
+      .filter((i) => i.decorationSvg)
+      .map((i) => ({ svg: i.decorationSvg, slot: i.clothingSlot || "accessory" }));
   }, [selectedCharacter, allItems]);
 
   // Equipped decoration SVGs for the current character
@@ -425,6 +440,7 @@ export default function Garden() {
                 {selectedPark.buddy.name}'s Home
               </p>
               <CharacterScene
+                parkId={selectedPark.id}
                 buddySvg={selectedPark.buddy.fullSvg}
                 clothingSvgs={equippedClothingSvgs}
                 decorationSvgs={equippedDecorationSvgs}
