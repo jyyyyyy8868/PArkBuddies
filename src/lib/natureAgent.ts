@@ -7,12 +7,16 @@ const OPENERS = ["好问题！", "这个我知道～", "嘿嘿，说到这个—
 
 const MIN_SCORE = 2;
 
+// Remember the last served entry so repeat questions get deep-dive facts
+// instead of the same verbatim answer (scientist-style follow-ups).
+let lastEntryId: string | null = null;
+
 /** Look up the user's question in the nature knowledge base.
  *  Returns a formatted answer, or null when nothing matches confidently. */
 export function knowledgeLookup(text: string): string | null {
   const t = text.toLowerCase();
   let bestScore = 0;
-  let bestAnswer = "";
+  let best: (typeof KB_ENTRIES)[number] | null = null;
 
   for (const entry of KB_ENTRIES) {
     let score = 0;
@@ -24,11 +28,22 @@ export function knowledgeLookup(text: string): string | null {
     }
     if (score > bestScore) {
       bestScore = score;
-      bestAnswer = entry.answer;
+      best = entry;
     }
   }
 
-  if (bestScore < MIN_SCORE) return null;
+  if (!best || bestScore < MIN_SCORE) return null;
+
+  // Same topic asked again? Offer a fresh deep-dive fact instead of repeating.
+  if (best.id === lastEntryId) {
+    if (best.facts?.length) {
+      const fact = best.facts[Math.floor(Math.random() * best.facts.length)];
+      return `换个角度再讲一个 🌿 ${fact}`;
+    }
+    return null; // no extra facts — let the AI companion take over
+  }
+  lastEntryId = best.id;
+
   const opener = OPENERS[Math.floor(Math.random() * OPENERS.length)];
-  return opener ? `${opener}${bestAnswer}` : bestAnswer;
+  return opener ? `${opener}${best.answer}` : best.answer;
 }
