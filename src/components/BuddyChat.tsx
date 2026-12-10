@@ -57,9 +57,11 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
     ? "专属 AI 模式（自定义接口）"
     : localReady
       ? "本地 AI 模式 · 免费无限"
-      : lastMode === "local"
-        ? "离线伙伴模式（云端 AI 限流中）"
-        : "云端 AI 模式 · 无需密钥";
+      : lastMode === "kb"
+        ? "自然知识库 · 秒答"
+        : lastMode === "local"
+          ? "离线伙伴模式（云端 AI 限流中）"
+          : "云端 AI 模式 · 无需密钥";
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });

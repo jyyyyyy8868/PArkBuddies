@@ -6,7 +6,7 @@
 // 2. Free cloud AI: Pollinations text API (no key required), default mode.
 // 3. Offline fallback: local keyword-based warm companion engine, used only
 //    when the network/AI is unavailable.
-export type ReplyMode = "custom" | "webllm" | "cloud" | "local";
+export type ReplyMode = "kb" | "custom" | "webllm" | "cloud" | "local";
 
 export interface ChatMessage {
   role: "user" | "buddy" | "note";
@@ -56,6 +56,7 @@ export function saveAIConfig(config: AIConfig | null): void {
 }
 
 import { isLocalReady, localReply } from "./localLLM";
+import { knowledgeLookup } from "./natureAgent";
 
 const SYSTEM_PROMPT = `你是 ParkBuddy，一个温柔的自然小伙伴，住在公园里。
 你的任务：1) 回答用户关于自然、植物、公园的问题（简短、真实、不说教）；2) 提供轻松的情绪价值——倾听、共情、温和鼓励，绝不说教、不施压、不提打卡或任务要求。
@@ -205,6 +206,33 @@ const FOLLOW_UP_RULES: { keywords: string[]; build: (topic: string) => string }[
   },
 ];
 
+/** Offline nature knowledge bank — real fun facts so the companion can
+ *  genuinely answer "给我一个自然小知识" even with no network/AI. */
+const NATURE_FACTS = [
+  "树木会通过地下真菌网络互相传递养分，科学家叫它「木维网」🌲 所以森林其实是一张联网的大电脑。",
+  "一棵大树在夏天一天能蒸腾上百斤水，是天然的移动空调🌳 下次路过树荫记得说声谢谢。",
+  "松果遇潮会闭合、干燥时张开，是挂在树上的天然湿度计 🌰",
+  "蜜蜂会跳「8 字舞」，用舞蹈的角度和时长告诉同伴花蜜在哪个方向、有多远 🐝",
+  "蜗牛特别能睡，条件不对时一觉能睡上三年 🐌 是植物界以外的赖床冠军。",
+  "一只瓢虫一生能吃掉几千只蚜虫 🐞 是花园里最敬业的小保安。",
+  "竹子是长得最快的植物之一，条件好时一天能蹿近一米 🎍",
+  "银杏是活化石，两亿年前恐龙时代就已经存在了 🌿 所以每一棵银杏都很「沧桑」。",
+  "有些鸟睡觉时会睁一只眼——半边大脑保持警戒，半边休息 🐦",
+  "蝴蝶的味觉器官长在脚上 🦋 它是用脚「尝」出花蜜的。",
+  "一朵樱花从盛开到凋落大约只有一周，所以人们才格外珍惜花期 🌸",
+  "雨滴落下来时不是泪滴形，而是更像小汉堡包 🍔 顶部圆底略平。",
+  "桂花在傍晚往往更香——傍晚湿度升高，香味分子更容易飘散 🌼",
+  "草的叶子是从基部往上长的，所以割掉顶部的草还能继续长 🌱",
+  "一公顷森林一年大约能吸收十几吨二氧化碳 🌳 是不领工资的空气净化器。",
+  "蚂蚁没有肺，靠身体侧面的小气孔呼吸 🐜",
+  "满月的亮度只有太阳的约四十万分之一 🌙 但也足够照亮回家的路。",
+  "海边的树往往迎风面枝叶稀疏、背风面茂密，是风常年「修剪」的结果 🌬️",
+  "萤火虫的光几乎不发热，是目前已知最省电的「灯」之一 ✨",
+  "很多树木到了秋天会主动「断开」叶子——把有用的养分收回枝干，再切断叶柄 🍂",
+];
+
+const FACT_PROMPT_RE = /小知识|科普|讲一个|讲个|来一个|来点|说一个|说个|告诉我|介绍一个|冷知识|自然知识|知道什么/;
+
 function offlineReply(text: string, history: ChatMessage[] = []): string {
   const t = text.toLowerCase();
   // Follow-ups first: short reactive messages should continue the conversation
@@ -213,6 +241,12 @@ function offlineReply(text: string, history: ChatMessage[] = []): string {
     if (rule.keywords.some((k) => t.includes(k))) {
       return rule.build(topic);
     }
+  }
+  // Explicit knowledge requests: answer with a real fact from the bank
+  if (FACT_PROMPT_RE.test(t)) {
+    const fact = NATURE_FACTS[Math.floor(Math.random() * NATURE_FACTS.length)];
+    const openers = ["来～", "好呀，", "悄悄告诉你，", "这个我知道！"];
+    return `${openers[Math.floor(Math.random() * openers.length)]}${fact}`;
   }
   for (const rule of RULES) {
     if (rule.keywords.some((k) => t.includes(k))) {
@@ -310,6 +344,13 @@ async function customReply(
 export async function getBuddyReply(
   history: ChatMessage[]
 ): Promise<{ text: string; mode: ReplyMode }> {
+  // 0) Nature knowledge base — instant, reliable, offline (nature agent)
+  const lastUser = [...history].reverse().find((m) => m.role === "user");
+  if (lastUser) {
+    const kbAnswer = knowledgeLookup(lastUser.text);
+    if (kbAnswer) return { text: kbAnswer, mode: "kb" };
+  }
+
   const config = loadAIConfig();
   // 1) User's own AI endpoint (most reliable, respects their quota)
   if (config) {
