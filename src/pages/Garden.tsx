@@ -124,10 +124,18 @@ export default function Garden() {
   const toggleEquipClothing = useAppStore((s) => s.toggleEquipClothing);
   const toggleEquipDecoration = useAppStore((s) => s.toggleEquipDecoration);
   const getUnlockedItems = useAppStore((s) => s.getUnlockedItems);
+  const unlockAllContent = useAppStore((s) => s.unlockAllContent);
 
   const [selectedParkId, setSelectedParkId] = useState<string | null>(null);
   const [feedMsg, setFeedMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"food" | "clothing" | "decoration">("food");
+  const [confirmUnlock, setConfirmUnlock] = useState(false);
+
+  const handleUnlockAll = () => {
+    const added = unlockAllContent();
+    setConfirmUnlock(false);
+    setFeedMsg(added > 0 ? `🎉 一键解锁完成！新增 ${added} 项内容` : "已经全部解锁啦～");
+  };
 
   // Calculate unlocked buddy parks from raw state (avoid selector returning a new array)
   const unlockedBuddyParks = useMemo(
@@ -227,6 +235,31 @@ export default function Garden() {
         <p className="text-sm text-sage-500 mt-1">
           喂食、换装、布置小家，陪伴你的 ParkBuddy 长大
         </p>
+        <div className="mt-3">
+          {confirmUnlock ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-sage-500">
+                演示功能：跳过探索直接解锁全部伙伴和装扮？
+              </span>
+              <button onClick={handleUnlockAll} className="btn-primary !py-1.5 !px-3 text-xs">
+                确认解锁
+              </button>
+              <button
+                onClick={() => setConfirmUnlock(false)}
+                className="btn-secondary !py-1.5 !px-3 text-xs"
+              >
+                取消
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirmUnlock(true)}
+              className="btn-secondary !py-1.5 !px-3 text-xs"
+            >
+              ⚡ 一键解锁全部
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Character selection list */}

@@ -201,6 +201,10 @@ interface AppState {
   /** Get unlocked decoration items */
   getUnlockedDecorations: () => GameItem[];
 
+  /** Demo helper: unlock every buddy, plant item and stock some food at once.
+   *  Returns the number of newly unlocked entries. */
+  unlockAllContent: () => number;
+
   // Statistics
   getStats: () => {
     visitedParks: number;
@@ -494,6 +498,73 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
 
     return { isFirstDiscovery, buddyJustUnlocked };
+  },
+
+  unlockAllContent: () => {
+    const state = get();
+    const now = Date.now();
+    const newGardenItems = [...state.gardenItems];
+    const newCharacters = [...state.characters];
+    const newFoodInv = { ...state.foodInventory };
+    let added = 0;
+
+    for (const park of state.parks) {
+      // Unlock every plant item (food/clothing/decoration source)
+      for (const plant of park.plants) {
+        const exists = newGardenItems.some(
+          (g) => g.sourceType === "plant" && g.sourceId === plant.id
+        );
+        if (!exists) {
+          newGardenItems.push({
+            id: `garden-all-${now}-${Math.random().toString(36).slice(2, 8)}`,
+            userId: state.user.id,
+            sourceType: "plant",
+            sourceId: plant.id,
+            parkId: park.id,
+            unlockedAt: now,
+            isDemo: true,
+          });
+          added += 1;
+          const props = getItemProperty(plant.id);
+          if (props.rarity === "common") {
+            // Stock some food so feeding is instantly playable
+            newFoodInv[plant.id] = (newFoodInv[plant.id] ?? 0) + 5;
+          }
+        }
+      }
+
+      // Unlock every buddy + create its character
+      const buddyExists = newGardenItems.some(
+        (g) => g.sourceType === "buddy" && g.sourceId === park.id
+      );
+      if (!buddyExists) {
+        newGardenItems.push({
+          id: `garden-all-buddy-${now}-${Math.random().toString(36).slice(2, 8)}`,
+          userId: state.user.id,
+          sourceType: "buddy",
+          sourceId: park.id,
+          parkId: park.id,
+          unlockedAt: now,
+          isDemo: true,
+        });
+        newCharacters.push(createNewCharacter(park.id));
+        added += 1;
+      }
+    }
+
+    set({
+      gardenItems: newGardenItems,
+      characters: newCharacters,
+      foodInventory: newFoodInv,
+    });
+    saveState({
+      user: state.user,
+      discoveries: state.discoveries,
+      gardenItems: newGardenItems,
+      characters: newCharacters,
+      foodInventory: newFoodInv,
+    });
+    return added;
   },
 
   isPlantDiscovered: (parkId, plantId) => {
