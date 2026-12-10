@@ -60,6 +60,102 @@ const UNLOCK_LINES = [
   "自然替你把这一刻收藏好了 🍃",
 ];
 
+/** Split an array into fixed-size rows (for the badge wall shelves) */
+function chunk<T>(arr: T[], size: number): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) {
+    rows.push(arr.slice(i, i + size));
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
+// Badge wall — wooden shelves displaying all badges (earned = lit up,
+// pending = dashed empty slot), like a sticker album on the wall.
+// ---------------------------------------------------------------------------
+function BadgeWall({
+  items,
+  freshIds,
+  onTap,
+}: {
+  items: Achievement[];
+  freshIds: Set<string>;
+  onTap: (a: Achievement) => void;
+}) {
+  const litCount = items.filter((a) => a.unlocked).length;
+  const rows = chunk(items, 4);
+  return (
+    <div className="rounded-3xl p-4 mb-4 border border-earth-200/60 bg-gradient-to-b from-honey-200/40 via-cream-200/60 to-cream-100">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="font-display text-lg text-sage-800">🏅 我的徽章墙</h3>
+        <span className="text-xs text-sage-500">已点亮 {litCount}/{items.length}</span>
+      </div>
+
+      {litCount === 0 && (
+        <p className="text-xs text-sage-400 text-center py-2 mb-1">
+          还没有徽章亮起——去公园走一走，第一枚就会亮起来 ✨
+        </p>
+      )}
+
+      <div className="space-y-1.5">
+        {rows.map((row, ri) => (
+          <div key={ri}>
+            <div className="flex justify-around gap-1 pt-1.5 pb-1">
+              {row.map((a) => (
+                <button
+                  key={a.id}
+                  onClick={() => onTap(a)}
+                  className="relative active:scale-90 transition-transform"
+                  title={a.unlocked ? `${a.name} · 已解锁` : `${a.name} · 未解锁`}
+                >
+                  <span
+                    className={cn(
+                      "w-14 h-14 rounded-full border-2 flex items-center justify-center text-2xl relative overflow-hidden",
+                      a.unlocked ? "shadow-card" : "bg-white/30 border-dashed border-sage-200"
+                    )}
+                    style={
+                      a.unlocked
+                        ? {
+                            backgroundColor: `${CATEGORY_COLORS[a.category]}2e`,
+                            borderColor: `${CATEGORY_COLORS[a.category]}77`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <span className={cn(!a.unlocked && "opacity-20 grayscale")}>{a.icon}</span>
+                    {a.unlocked && (
+                      <span className="pointer-events-none absolute top-0 bottom-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-shine" />
+                    )}
+                  </span>
+                  {freshIds.has(a.id) && (
+                    <span className="absolute -top-0.5 -right-0.5 text-[8px] px-1 py-0.5 rounded-full bg-honey-400 text-sage-900 font-bold animate-pop-in">
+                      NEW
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      "block text-[9px] mt-1 w-16 truncate",
+                      a.unlocked ? "text-sage-600 font-medium" : "text-sage-300"
+                    )}
+                  >
+                    {a.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {/* Wooden shelf under each row */}
+            <div className="h-2.5 rounded-full bg-gradient-to-b from-earth-200 to-earth-300/70 shadow-sm mx-1" />
+          </div>
+        ))}
+      </div>
+
+      <p className="text-[10px] text-sage-300 text-center mt-3">
+        点亮一枚就会挂上墙 · 空位是还没发生的美好
+      </p>
+    </div>
+  );
+}
+
 export default function Profile() {
   const navigate = useNavigate();
   const user = useAppStore((s) => s.user);
@@ -327,6 +423,9 @@ export default function Profile() {
         <p className="text-xs text-sage-400 mb-4">
           悄悄记录你的每一步，不催你、不评比
         </p>
+
+        {/* Badge wall showcase */}
+        <BadgeWall items={achievements} freshIds={freshIds} onTap={handleBadgeTap} />
 
         <div className="space-y-4">
           {CATEGORY_ORDER.map((category) => {
