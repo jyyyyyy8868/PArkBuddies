@@ -2,7 +2,7 @@
 // Route: /garden
 // Buddies live in their homes, get hungry and need feeding
 // Plants are graded by rarity: Common → Food, Rare → Clothing, Epic → Home Decor
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Sprout,
@@ -187,25 +187,60 @@ export default function Garden() {
   const clothingItems = useMemo(() => allItems.filter((i) => i.type === "clothing"), [allItems]);
   const decorationItems = useMemo(() => allItems.filter((i) => i.type === "decoration"), [allItems]);
 
+  // Same species exists in multiple parks (different plant ids). Merge food
+  // stock across same-name plants: display the summed count and feed from the
+  // first id that actually has stock.
+  const foodStockInfo = useMemo(() => {
+    const info = new Map<string, { count: number; feedId: string }>();
+    const allPlantIdsByName = new Map<string, string[]>();
+    for (const park of parks) {
+      for (const plant of park.plants) {
+        const ids = allPlantIdsByName.get(plant.name) ?? [];
+        ids.push(plant.id);
+        allPlantIdsByName.set(plant.name, ids);
+      }
+    }
+    for (const item of foodItems) {
+      const ids = allPlantIdsByName.get(item.name) ?? [item.id];
+      const count = ids.reduce((sum, id) => sum + (foodInventory[id] ?? 0), 0);
+      const feedId = ids.find((id) => (foodInventory[id] ?? 0) > 0) ?? item.id;
+      info.set(item.id, { count, feedId });
+    }
+    return info;
+  }, [foodItems, foodInventory, parks]);
+
+  // Resolve an equipped item id to a surviving (deduped) item. The equipped id
+  // may belong to a duplicate species that got merged — fall back by name.
+  const resolveItem = useCallback(
+    (id: string): GameItem | null => {
+      const direct = allItems.find((i) => i.id === id);
+      if (direct) return direct;
+      for (const park of parks) {
+        const plant = park.plants.find((p) => p.id === id);
+        if (plant) return allItems.find((i) => i.name === plant.name) ?? null;
+      }
+      return null;
+    },
+    [allItems, parks]
+  );
+
   // Equipped clothing SVGs for the current character
   const equippedClothingSvgs = useMemo(() => {
     if (!selectedCharacter) return [];
     return selectedCharacter.equippedClothingIds
-      .map((id) => allItems.find((i) => i.id === id))
-      .filter((i): i is GameItem => i !== null)
-      .filter((i) => i.decorationSvg)
+      .map(resolveItem)
+      .filter((i): i is GameItem => i !== null && !!i.decorationSvg)
       .map((i) => ({ svg: i.decorationSvg, slot: i.clothingSlot || "accessory" }));
-  }, [selectedCharacter, allItems]);
+  }, [selectedCharacter, resolveItem]);
 
   // Equipped decoration SVGs for the current character
   const equippedDecorationSvgs = useMemo(() => {
     if (!selectedCharacter) return [];
     return selectedCharacter.equippedDecorationIds
-      .map((id) => allItems.find((i) => i.id === id))
-      .filter((i): i is GameItem => i !== null)
-      .map((i) => i.decorationSvg || "")
-      .filter((s) => s !== "");
-  }, [selectedCharacter, allItems]);
+      .map(resolveItem)
+      .filter((i): i is GameItem => i !== null && !!i.decorationSvg)
+      .map((i) => i.decorationSvg);
+  }, [selectedCharacter, resolveItem]);
 
   // Feed message auto-dismiss
   useEffect(() => {
@@ -551,12 +586,13 @@ export default function Garden() {
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
                     {foodItems.map((item) => {
-                      const count = foodInventory[item.id] ?? 0;
+                      const stock = foodStockInfo.get(item.id);
+                      const count = stock?.count ?? foodInventory[item.id] ?? 0;
                       const disabled = count <= 0;
                       return (
                         <button
                           key={item.id}
-                          onClick={() => handleFeed(item.id)}
+                          onClick={() => handleFeed(stock?.feedId ?? item.id)}
                           disabled={disabled}
                           className={cn(
                             "flex flex-col gap-1.5 p-2.5 rounded-2xl transition-all text-left",

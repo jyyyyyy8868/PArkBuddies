@@ -805,15 +805,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     const plantGardenItems = state.gardenItems.filter(
       (g) => g.sourceType === "plant"
     );
+    // Dedupe by plant NAME: the same species exists in several parks with
+    // different plant ids (e.g. 紫藤 in 黄兴 & 江浦) — keep one item per species
     const seen = new Set<string>();
     const items: GameItem[] = [];
     for (const gardenItem of plantGardenItems) {
-      if (seen.has(gardenItem.sourceId)) continue;
-      seen.add(gardenItem.sourceId);
       const park = state.parks.find((p) => p.id === gardenItem.parkId);
       if (!park) continue;
       const plant = park.plants.find((p) => p.id === gardenItem.sourceId);
       if (!plant) continue;
+      if (seen.has(plant.name)) continue;
+      seen.add(plant.name);
       items.push(deriveGameItem(plant, park.themeColor));
     }
     return items;
