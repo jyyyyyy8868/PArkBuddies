@@ -68,6 +68,11 @@ function TipRecordTile({ record }: { record: TipRecord }) {
       <p className="text-[10px] text-sage-400 truncate w-full text-center">
         {tip?.icon} {dateStr}
       </p>
+      {record.note && (
+        <p className="text-[10px] text-sage-500 line-clamp-2 w-full text-center leading-snug mt-0.5">
+          “{record.note}”
+        </p>
+      )}
     </div>
   );
 }

@@ -15,6 +15,8 @@ export interface TipRecord {
   steps?: number;
   /** IndexedDB photo blob ID for photo tasks */
   photoBlobId?: string;
+  /** Optional one-line feeling note written by the user */
+  note?: string;
 }
 
 const STORAGE_KEY = "park-buddies-tip-records";

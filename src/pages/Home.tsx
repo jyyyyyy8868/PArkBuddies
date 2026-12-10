@@ -226,6 +226,11 @@ function TipRecordCard({ record }: { record: TipRecord }) {
       <p className="text-[10px] text-sage-500 truncate text-center">
         {tip?.icon} {dateStr}
       </p>
+      {record.note && (
+        <p className="text-[10px] text-sage-400 truncate text-center" title={record.note}>
+          “{record.note}”
+        </p>
+      )}
     </div>
   );
 }
@@ -273,6 +278,8 @@ export default function Home() {
   const [photoBlobId, setPhotoBlobId] = useState<string | null>(null);
   const [photoURL, setPhotoURL] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  // Optional feeling note written while doing the tip task
+  const [note, setNote] = useState("");
   const tipKind = tipAction(tip);
 
   const now = Date.now();
@@ -322,6 +329,7 @@ export default function Home() {
     setPhotoBlobId(null);
     if (photoURL) URL.revokeObjectURL(photoURL);
     setPhotoURL(null);
+    setNote("");
     try {
       localStorage.setItem(
         TIP_PROGRESS_KEY,
@@ -363,8 +371,11 @@ export default function Home() {
   }, [stepCounter.steps, tipPhase, tipKind, tip.id]);
 
   /** Shared finish flow: surprise reward + record + research log */
-  const finishTip = (kind: TipAction, extra: { steps?: number; photoBlobId?: string }) => {
-    // Little surprise reward: base growth points + a random small bonus
+  const finishTip = (
+    kind: TipAction,
+    extra: { steps?: number; photoBlobId?: string }
+  ) => {
+    const trimmedNote = note.trim();
     const bonus = Math.random() < 0.4 ? 1 + Math.floor(Math.random() * 2) : 0;
     const total = 3 + bonus;
     const parkId = active?.parkId ?? buddyParkId ?? parks[0]?.id;
@@ -373,7 +384,13 @@ export default function Home() {
     }
     const line =
       BUDDY_CHEERS[Math.floor(Math.random() * BUDDY_CHEERS.length)];
-    addTipRecord({ tipId: tip.id, kind, ts: Date.now(), ...extra });
+    addTipRecord({
+      tipId: tip.id,
+      kind,
+      ts: Date.now(),
+      ...extra,
+      note: trimmedNote || undefined,
+    });
     researchLog("tip_completed", {
       tipId: tip.id,
       kind,
@@ -615,6 +632,23 @@ export default function Home() {
                 )}
               </div>
             )}
+
+            {/* Feeling note — optional, saved with the record */}
+            <div className="mt-3">
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="写一两句此刻的感受…（可选）"
+                rows={2}
+                maxLength={120}
+                className="w-full rounded-xl border border-honey-300/60 bg-white/70 px-3 py-2 text-xs text-sage-700 placeholder:text-sage-300 focus:outline-none focus:border-honey-400 resize-none"
+              />
+              {note.length > 0 && (
+                <p className="text-[10px] text-sage-300 text-right mt-0.5">
+                  {note.length}/120
+                </p>
+              )}
+            </div>
 
             {/* Photo capture — required for photo tasks, optional for all others */}
             <div className="mt-3">
