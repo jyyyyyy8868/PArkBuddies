@@ -441,6 +441,23 @@ export default function Home() {
     setTipPhase("done");
   };
 
+  /** Swap the current task for a different one (mid-task), resetting progress */
+  const handleSwitchTip = () => {
+    researchLog("tip_skipped", { tipId: tip.id, switched: true });
+    try {
+      localStorage.removeItem(TIP_PROGRESS_KEY);
+    } catch {
+      // ignore
+    }
+    stepCounter.stop();
+    setNote("");
+    setPhotoBlobId(null);
+    if (photoURL) URL.revokeObjectURL(photoURL);
+    setPhotoURL(null);
+    setTip(getRandomTip(tip.id));
+    setTipPhase("idle");
+  };
+
   const greeting = (() => {
     const h = new Date().getHours();
     if (h < 6) return "夜深了";
@@ -727,12 +744,21 @@ export default function Home() {
                 我发现了！领取惊喜
               </button>
             )}
-            <button
-              onClick={handleSkipTip}
-              className="btn-ghost !py-1 text-[11px] w-full text-sage-400 mt-1"
-            >
-              算了，先跳过
-            </button>
+            <div className="flex gap-2 mt-3">
+              <button
+                onClick={handleSwitchTip}
+                className="btn-secondary !py-1.5 text-[11px] flex-1"
+              >
+                <RefreshCcw className="w-3 h-3" />
+                换一题
+              </button>
+              <button
+                onClick={handleSkipTip}
+                className="btn-ghost !py-1.5 text-[11px] text-sage-400"
+              >
+                先跳过
+              </button>
+            </div>
           </div>
         )}
 

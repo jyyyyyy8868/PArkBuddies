@@ -40,6 +40,27 @@ export const NATURE_TIPS: NatureTip[] = [
   { id: "winter-evergreen", icon: "🌲", text: "冬天哪些树还是绿的？找一棵常绿树拍下来。", action: "photo", seasonMonths: [12, 1, 2] },
   { id: "winter-tracks", icon: "❄️", text: "看看泥土或草地上，有没有谁留下的足迹？拍下来猜猜是谁的。", action: "photo", seasonMonths: [12, 1, 2] },
   { id: "spring-blossom", icon: "🌺", text: "春天是花的季节，找一种今天刚开的花，拍下它的样子。", action: "photo", seasonMonths: [3, 4, 5] },
+  // Everyday playful tips
+  { id: "cloud-shapes", icon: "☁️", text: "抬头找一朵最特别的云——它像小动物，还是像棉花糖？" },
+  { id: "tree-mood", icon: "🌳", text: "如果每棵树都有自己的心情，找一棵今天和你最像的。" },
+  { id: "tiny-world", icon: "🔍", text: "蹲下来看一小块草地，那里可能藏着一个迷你世界。" },
+  { id: "wind-watcher", icon: "🍃", text: "不用手碰，观察一片叶子是怎么被风吹得摇摇摆摆的。" },
+  { id: "bench-moment", icon: "🪑", text: "找个地方坐 30 秒，什么都不做，就看看路过的人和小狗。" },
+  { id: "rain-scent", icon: "🌦️", text: "雨后的空气是什么味道的？深呼吸两次试试。" },
+  { id: "bird-song", icon: "🐤", text: "听一分钟鸟叫，猜猜它们在聊什么悄悄话。" },
+  { id: "stone-tale", icon: "🪨", text: "捡一颗小石头看看花纹，想象它经历了多少年的风雨。" },
+  { id: "shadow-friend", icon: "🌗", text: "看看自己的影子，让它和树影玩一下重叠游戏。" },
+  { id: "grass-whisper", icon: "🌾", text: "靠近草丛听一听（不用趴下！），猜猜里面有没有小动静。" },
+  { id: "heart-leaf", icon: "❤️", text: "挑战：找一片像爱心（或者小动物）形状的叶子，拍下来！", action: "photo" },
+  { id: "sky-portrait", icon: "🌤️", text: "把今天的天空拍成一张肖像照，看看它今天是什么表情。", action: "photo" },
+  { id: "puddle-mirror", icon: "💧", text: "雨后的小水洼是一面镜子，拍下水里的倒影世界。", action: "photo" },
+  { id: "flower-selfie", icon: "🌼", text: "给一朵花拍个特写，假装它是今天的封面明星。", action: "photo" },
+  { id: "color-pair", icon: "🎨", text: "找到两种颜色放在一起特别好看的植物，拍下来。", action: "photo" },
+  { id: "tiny-detail", icon: "🔬", text: "拍一张平时没人注意的小细节——比如草叶上的露珠。", action: "photo" },
+  { id: "comfy-spot", icon: "🧭", text: "边走边找，走到你觉得「这里最舒服」的地方就停下来。", action: "walk", targetSteps: 200 },
+  { id: "three-sounds", icon: "🎧", text: "边散步边收集声音：风声、鸟叫、脚步声…还能找到几种？", action: "walk", targetSteps: 150 },
+  { id: "slow-walk", icon: "🐢", text: "用比平时慢一半的速度走一小段，看看慢下来会发现什么。", action: "walk", targetSteps: 100 },
+  { id: "leaf-rain", icon: "🍂", text: "找一条落叶多的小路散散步，听听脚下沙沙的声音。", action: "walk", targetSteps: 180 },
 ];
 
 function currentMonth(): number {
