@@ -2,7 +2,7 @@
 // Route: /garden
 // Buddies live in their homes, get hungry and need feeding
 // Plants are graded by rarity: Common → Food, Rare → Clothing, Epic → Home Decor
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Sprout,
@@ -157,12 +157,42 @@ export default function Garden() {
   const [selectedParkId, setSelectedParkId] = useState<string | null>(null);
   const [feedMsg, setFeedMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"food" | "clothing" | "decoration">("food");
-  const [confirmUnlock, setConfirmUnlock] = useState(false);
+  // Hidden admin panel: open by tapping the page title 5 times quickly
+  const [secretPanel, setSecretPanel] = useState(false);
+  const [resetArmed, setResetArmed] = useState(false);
+  const titleTapRef = useRef({ count: 0, ts: 0 });
+
+  const deleteAllData = useAppStore((s) => s.deleteAllData);
+
+  const handleTitleTap = () => {
+    const now = Date.now();
+    const t = titleTapRef.current;
+    t.count = now - t.ts < 2500 ? t.count + 1 : 1;
+    t.ts = now;
+    if (t.count >= 5) {
+      t.count = 0;
+      setSecretPanel(true);
+      setResetArmed(false);
+      setFeedMsg("🤫 管理面板已开启");
+    }
+  };
 
   const handleUnlockAll = () => {
     const added = unlockAllContent();
-    setConfirmUnlock(false);
+    setSecretPanel(false);
     setFeedMsg(added > 0 ? `🎉 一键解锁完成！新增 ${added} 项内容` : "已经全部解锁啦～");
+  };
+
+  const handleResetAll = async () => {
+    if (!resetArmed) {
+      setResetArmed(true);
+      return;
+    }
+    await deleteAllData();
+    setSecretPanel(false);
+    setResetArmed(false);
+    setSelectedParkId(null);
+    setFeedMsg("🌱 已重置全部数据，从零开始");
   };
 
   // Calculate unlocked buddy parks from raw state (avoid selector returning a new array)
@@ -284,8 +314,40 @@ export default function Garden() {
     return (
       <div className="animate-fade-in px-4 pt-4">
         <header className="mb-6">
-          <h1 className="font-display text-3xl text-sage-800">伙伴小屋</h1>
+          <h1
+            onClick={handleTitleTap}
+            className="font-display text-3xl text-sage-800 select-none"
+          >
+            伙伴小屋
+          </h1>
           <p className="text-sm text-sage-500 mt-1">装扮你的 ParkBuddy，喂喂它、给它穿衣服、布置小家</p>
+          {secretPanel && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-sage-400">🤫 管理面板</span>
+              <button onClick={handleUnlockAll} className="btn-secondary !py-1.5 !px-3 text-xs">
+                🔓 解锁全部
+              </button>
+              <button
+                onClick={handleResetAll}
+                className={
+                  resetArmed
+                    ? "btn-primary !py-1.5 !px-3 text-xs bg-red-500 border-red-500"
+                    : "btn-secondary !py-1.5 !px-3 text-xs"
+                }
+              >
+                {resetArmed ? "⚠️ 再点一次确认重置" : "🔄 重置全部数据"}
+              </button>
+              <button
+                onClick={() => {
+                  setSecretPanel(false);
+                  setResetArmed(false);
+                }}
+                className="btn-secondary !py-1.5 !px-3 text-xs"
+              >
+                收起
+              </button>
+            </div>
+          )}
         </header>
         <div className="card flex flex-col items-center text-center py-12">
           <div className="w-24 h-24 rounded-full bg-sage-100 flex items-center justify-center mb-4 animate-sway">
@@ -306,35 +368,42 @@ export default function Garden() {
   return (
     <div className="animate-fade-in px-4 pt-4">
       <header className="mb-4">
-        <h1 className="font-display text-3xl text-sage-800">伙伴小屋</h1>
+        <h1
+          onClick={handleTitleTap}
+          className="font-display text-3xl text-sage-800 select-none"
+        >
+          伙伴小屋
+        </h1>
         <p className="text-sm text-sage-500 mt-1">
           喂食、换装、布置小家，陪伴你的 ParkBuddy 长大
         </p>
-        <div className="mt-3">
-          {confirmUnlock ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-sage-500">
-                演示功能：跳过探索直接解锁全部伙伴、植物图鉴和装扮？
-              </span>
-              <button onClick={handleUnlockAll} className="btn-primary !py-1.5 !px-3 text-xs">
-                确认解锁
-              </button>
-              <button
-                onClick={() => setConfirmUnlock(false)}
-                className="btn-secondary !py-1.5 !px-3 text-xs"
-              >
-                取消
-              </button>
-            </div>
-          ) : (
+        {secretPanel && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-sage-400">🤫 管理面板</span>
+            <button onClick={handleUnlockAll} className="btn-secondary !py-1.5 !px-3 text-xs">
+              🔓 解锁全部
+            </button>
             <button
-              onClick={() => setConfirmUnlock(true)}
+              onClick={handleResetAll}
+              className={
+                resetArmed
+                  ? "btn-primary !py-1.5 !px-3 text-xs bg-red-500 border-red-500"
+                  : "btn-secondary !py-1.5 !px-3 text-xs"
+              }
+            >
+              {resetArmed ? "⚠️ 再点一次确认重置" : "🔄 重置全部数据"}
+            </button>
+            <button
+              onClick={() => {
+                setSecretPanel(false);
+                setResetArmed(false);
+              }}
               className="btn-secondary !py-1.5 !px-3 text-xs"
             >
-              ⚡ 一键解锁全部
+              收起
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </header>
 
       {/* Character selection list */}
