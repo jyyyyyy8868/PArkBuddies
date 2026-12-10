@@ -45,7 +45,22 @@ function loadState(): PersistState | null {
       user: parsed.user,
       discoveries: parsed.discoveries ?? [],
       gardenItems: parsed.gardenItems ?? [],
-      characters: parsed.characters ?? [],
+      // Normalize characters: saves created before the dress-up system lack
+      // equipped ids — missing fields would crash every equip interaction
+      characters: (parsed.characters ?? []).map(
+        (c: Partial<BuddyCharacter>) => ({
+          ...c,
+          parkId: c.parkId,
+          hunger: typeof c.hunger === "number" ? c.hunger : 80,
+          lastFedAt: c.lastFedAt ?? 0,
+          equippedClothingIds: Array.isArray(c.equippedClothingIds)
+            ? c.equippedClothingIds
+            : [],
+          equippedDecorationIds: Array.isArray(c.equippedDecorationIds)
+            ? c.equippedDecorationIds
+            : [],
+        })
+      ) as BuddyCharacter[],
       foodInventory: parsed.foodInventory ?? {},
       growthPoints: parsed.growthPoints ?? {},
     };
@@ -739,7 +754,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     const char = state.characters.find((c) => c.parkId === parkId);
     if (!char) return { equipped: false };
 
-    const isEquipped = char.equippedClothingIds.includes(itemId);
+    const equippedClothing = char.equippedClothingIds ?? [];
+    const isEquipped = equippedClothing.includes(itemId);
 
     // Per-slot equip limits (user feedback: limits should be per category,
     // not a global cap — e.g. hat + outfit + pants + shoes + 2 accessories)
@@ -757,7 +773,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     let newClothingIds: string[];
     if (isEquipped) {
       // Unequip
-      newClothingIds = char.equippedClothingIds.filter((id) => id !== itemId);
+      newClothingIds = equippedClothing.filter((id) => id !== itemId);
     } else {
       // All rare plants with the same slot (any park)
       const sameSlotItems = state.parks
@@ -767,11 +783,11 @@ export const useAppStore = create<AppState>((set, get) => ({
           return pr.rarity === "rare" && pr.clothingSlot === slot;
         })
         .map((p) => p.id);
-      const others = char.equippedClothingIds.filter(
+      const others = equippedClothing.filter(
         (id) => !sameSlotItems.includes(id)
       );
       // Keep only the most recent (limit - 1) same-slot items, then add the new one
-      const existingInSlot = char.equippedClothingIds.filter((id) =>
+      const existingInSlot = equippedClothing.filter((id) =>
         sameSlotItems.includes(id)
       );
       const keptInSlot = existingInSlot.slice(
@@ -800,13 +816,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     const char = state.characters.find((c) => c.parkId === parkId);
     if (!char) return { equipped: false };
 
-    const isEquipped = char.equippedDecorationIds.includes(itemId);
+    const equipped = char.equippedDecorationIds ?? [];
+    const isEquipped = equipped.includes(itemId);
 
     let newDecorationIds: string[];
     if (isEquipped) {
-      newDecorationIds = char.equippedDecorationIds.filter((id) => id !== itemId);
+      newDecorationIds = equipped.filter((id) => id !== itemId);
     } else {
-      newDecorationIds = [...char.equippedDecorationIds, itemId];
+      newDecorationIds = [...equipped, itemId];
     }
 
     const newCharacters = state.characters.map((c) =>

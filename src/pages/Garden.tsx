@@ -113,6 +113,7 @@ function CharacterScene({
 
   return (
     <div
+      id="buddy-scene"
       className="relative w-full aspect-square max-w-[280px] mx-auto animate-breathe rounded-2xl overflow-hidden"
       style={{ backgroundColor: `${themeColor}05`, position: "relative" }}
     >
@@ -270,6 +271,12 @@ export default function Garden() {
     } else {
       setFeedMsg(`已收起「${item?.name ?? "装饰"}」`);
     }
+    // Scroll the scene into view so the placement change is visible
+    requestAnimationFrame(() => {
+      document
+        .getElementById("buddy-scene")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
   };
 
   // Empty state
