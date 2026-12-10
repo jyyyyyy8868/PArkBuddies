@@ -98,23 +98,23 @@ const accessorySvgs: Record<string, string> = {  // Brooch
 // furniture: furniture (left and right sides), plant: plants (corners), scenery: scenes (background)
 const decorationSvgs: Record<string, string> = {
   // Pine bonsai (bottom-left corner)
-  pineBonsai: `<g transform="translate(15,75)"><rect x="-4" y="8" width="8" height="6" rx="1" fill="#8B6914"/><path d="M0,8 L-8,2 L-5,2 L-10,-3 L-6,-3 L-8,-8 L0,-12 L8,-8 L6,-3 L10,-3 L5,2 L8,2 Z" fill="#5A7D4A"/></g>`,
-  // Lotus pond (bottom)
-  lotusPond: `<g transform="translate(50,82)"><ellipse rx="30" ry="5" fill="#4A90B8" opacity="0.3"/><ellipse cx="-12" rx="8" ry="3" fill="#5A9A78" opacity="0.6"/><ellipse cx="10" rx="6" ry="2.5" fill="#5A9A78" opacity="0.6"/><g transform="translate(-12,-3) scale(0.5)"><path d="M0,-6 Q-3,-4 -4,0 Q0,2 4,0 Q3,-4 0,-6" fill="#FFB6C1"/></g></g>`,
+  pineBonsai: `<g transform="translate(15,75)"><rect x="-5" y="8" width="10" height="7" rx="1.5" fill="#8B6914"/><path d="M0,8 L-9,2 L-6,2 L-11,-3 L-7,-3 L-9,-9 L0,-14 L9,-9 L7,-3 L11,-3 L6,2 L9,2 Z" fill="#5A7D4A"/></g>`,
+  // Lotus pond (bottom, widened for visibility)
+  lotusPond: `<g transform="translate(50,83)"><ellipse rx="34" ry="6" fill="#4A90B8" opacity="0.55"/><ellipse cx="-12" rx="9" ry="3.5" fill="#5A9A78" opacity="0.85"/><ellipse cx="10" rx="7" ry="3" fill="#5A9A78" opacity="0.85"/><g transform="translate(-12,-4) scale(0.7)"><path d="M0,-6 Q-3,-4 -4,0 Q0,2 4,0 Q3,-4 0,-6" fill="#FFB6C1"/></g><g transform="translate(10,-3.5) scale(0.6)"><path d="M0,-6 Q-3,-4 -4,0 Q0,2 4,0 Q3,-4 0,-6" fill="#FFC9D6"/></g></g>`,
   // Metasequoia tree (top-left corner)
-  metasequoiaTree: `<g transform="translate(15,30)"><rect x="-2" y="0" width="4" height="25" fill="#8B6914"/><path d="M0,-5 L-8,0 L-4,0 L-10,8 L-4,8 L-8,16 L0,10 L8,16 L4,8 L10,8 L4,0 L8,0 Z" fill="#C0532A"/></g>`,
+  metasequoiaTree: `<g transform="translate(14,28) scale(1.25)"><rect x="-2" y="0" width="4" height="25" fill="#8B6914"/><path d="M0,-5 L-8,0 L-4,0 L-10,8 L-4,8 L-8,16 L0,10 L8,16 L4,8 L10,8 L4,0 L8,0 Z" fill="#C0532A"/></g>`,
   // Bamboo (right side)
   bambooPlant: `<g transform="translate(85,40)"><rect x="-1.5" y="-15" width="3" height="40" fill="#7C9885"/><rect x="-1.5" y="-5" width="3" height="2" fill="#5A7D4A"/><rect x="-1.5" y="5" width="3" height="2" fill="#5A7D4A"/><ellipse cx="0" cy="-20" rx="3" ry="8" fill="#7C9885" transform="rotate(-20)"/><ellipse cx="3" cy="-18" rx="3" ry="7" fill="#8FAB85" transform="rotate(30)"/></g>`,
   // Pomegranate pot (bottom-right corner)
-  pomegranatePot: `<g transform="translate(85,78)"><rect x="-5" y="5" width="10" height="6" rx="1" fill="#A0522D"/><circle cx="-2" cy="0" r="3" fill="#C04560"/><circle cx="2" cy="-2" r="3" fill="#E5546B"/><path d="M-3,2 L0,-5 L3,2" stroke="#7C9885" stroke-width="1" fill="none"/></g>`,
+  pomegranatePot: `<g transform="translate(85,78)"><rect x="-5" y="5" width="10" height="6" rx="1" fill="#A0522D"/><circle cx="-2" cy="0" r="3.5" fill="#C04560"/><circle cx="2" cy="-2" r="3.5" fill="#E5546B"/><path d="M-3,2 L0,-5 L3,2" stroke="#7C9885" stroke-width="1" fill="none"/></g>`,
   // Wisteria arch (top)
-  wisteriaArch: `<g transform="translate(50,15)"><path d="M-35,0 Q0,-5 35,0" stroke="#8B6914" stroke-width="2" fill="none"/><circle cx="-20" cy="-2" r="2" fill="#B58CC4"/><circle cx="-10" cy="-4" r="2.5" fill="#A370BF"/><circle cx="0" cy="-5" r="2.5" fill="#B58CC4"/><circle cx="10" cy="-4" r="2.5" fill="#A370BF"/><circle cx="20" cy="-2" r="2" fill="#B58CC4"/></g>`,
-  // Water lily pool
-  waterLilyPool: `<g transform="translate(15,85)"><ellipse rx="12" ry="4" fill="#4A90B8" opacity="0.25"/><circle cx="-3" cy="-1" r="3" fill="#5A9A78" opacity="0.7"/><circle cx="4" cy="0" r="2.5" fill="#5A9A78" opacity="0.7"/><circle cx="0" cy="-2" r="1.5" fill="#FFB6C1"/></g>`,
+  wisteriaArch: `<g transform="translate(50,15)"><path d="M-35,0 Q0,-5 35,0" stroke="#8B6914" stroke-width="2.5" fill="none"/><circle cx="-24" cy="-1" r="3" fill="#B58CC4"/><circle cx="-16" cy="-3" r="3.5" fill="#A370BF"/><circle cx="-8" cy="-5" r="3.5" fill="#B58CC4"/><circle cx="0" cy="-6" r="4" fill="#A370BF"/><circle cx="8" cy="-5" r="3.5" fill="#B58CC4"/><circle cx="16" cy="-3" r="3.5" fill="#A370BF"/><circle cx="24" cy="-1" r="3" fill="#B58CC4"/></g>`,
+  // Water lily pool (bottom-left, enlarged for visibility)
+  waterLilyPool: `<g transform="translate(16,85)"><ellipse rx="18" ry="5.5" fill="#4A90B8" opacity="0.5"/><circle cx="-6" cy="-1" r="4.5" fill="#5A9A78" opacity="0.9"/><circle cx="6" cy="0" r="3.5" fill="#5A9A78" opacity="0.9"/><circle cx="0" cy="-2.5" r="2.5" fill="#FFB6C1"/></g>`,
   // Cedar bonsai
-  cedarBonsai: `<g transform="translate(85,30)"><rect x="-3" y="8" width="6" height="5" rx="1" fill="#8B6914"/><path d="M0,-10 L-6,-5 L-3,-5 L-8,0 L-3,0 L-6,5 L0,3 L6,5 L3,0 L8,0 L3,-5 L6,-5 Z" fill="#5A7D4A"/></g>`,
-  // Hydrangea bush (bottom-left corner)
-  hydrangeaBush: `<g transform="translate(15,80)"><circle cx="0" cy="0" r="5" fill="#B58CC4"/><circle cx="-3" cy="2" r="3.5" fill="#A370BF"/><circle cx="3" cy="2" r="3.5" fill="#C4A0D4"/><circle cx="0" cy="3" r="3" fill="#D4B8E4" opacity="0.7"/></g>`,
+  cedarBonsai: `<g transform="translate(85,30) scale(1.2)"><rect x="-3" y="8" width="6" height="5" rx="1" fill="#8B6914"/><path d="M0,-10 L-6,-5 L-3,-5 L-8,0 L-3,0 L-6,5 L0,3 L6,5 L3,0 L8,0 L3,-5 L6,-5 Z" fill="#5A7D4A"/></g>`,
+  // Hydrangea bush (bottom-left corner, enlarged)
+  hydrangeaBush: `<g transform="translate(15,80)"><circle cx="0" cy="0" r="7" fill="#B58CC4"/><circle cx="-5" cy="3" r="5" fill="#A370BF"/><circle cx="5" cy="3" r="5" fill="#C4A0D4"/><circle cx="0" cy="4" r="4" fill="#D4B8E4" opacity="0.8"/><circle cx="-2" cy="-4" r="3.5" fill="#C4A0D4"/></g>`,
 };
 
 // ============================================================================

@@ -263,7 +263,13 @@ export default function Garden() {
 
   const handleToggleDecoration = (itemId: string) => {
     if (!selectedParkId) return;
-    toggleEquipDecoration(selectedParkId, itemId);
+    const result = toggleEquipDecoration(selectedParkId, itemId);
+    const item = allItems.find((i) => i.id === itemId);
+    if (result.equipped) {
+      setFeedMsg(`🪴 已把「${item?.name ?? "装饰"}」搬进小屋`);
+    } else {
+      setFeedMsg(`已收起「${item?.name ?? "装饰"}」`);
+    }
   };
 
   // Empty state
