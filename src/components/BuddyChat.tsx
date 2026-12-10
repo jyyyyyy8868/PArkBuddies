@@ -23,7 +23,13 @@ import {
 } from "@/lib/localLLM";
 import { useResearchStore } from "@/store/useResearchStore";
 
-const QUICK_ASKS = ["我今天有点累", "给我一个自然小知识", "陪我说说话", "公园怎么逛更好玩"];
+const QUICK_ASKS = [
+  "我今天有点累",
+  "给我一个自然小知识",
+  "上海有哪些好逛的公园？",
+  "上海的地貌是什么样的？",
+  "陪我说说话",
+];
 
 export default function BuddyChat({ onClose }: { onClose: () => void }) {
   const researchLog = useResearchStore((s) => s.log);
