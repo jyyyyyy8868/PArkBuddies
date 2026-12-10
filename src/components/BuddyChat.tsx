@@ -3,7 +3,7 @@
 // OpenAI-compatible API key (stored locally, never leaves the device except
 // to the configured endpoint).
 import { useEffect, useRef, useState } from "react";
-import { Send, X, Settings2 } from "lucide-react";
+import { Send, X, Settings2, Cpu, Trash2 } from "lucide-react";
 import {
   buddyGreeting,
   getBuddyReply,
@@ -13,6 +13,14 @@ import {
   type ChatMessage,
   type ReplyMode,
 } from "@/lib/buddyChat";
+import {
+  LOCAL_MODELS,
+  ensureEngine,
+  getLocalModelId,
+  hasWebGPU,
+  isLocalReady,
+  removeLocalModel,
+} from "@/lib/localLLM";
 import { useResearchStore } from "@/store/useResearchStore";
 
 const QUICK_ASKS = ["我今天有点累", "给我一个自然小知识", "陪我说说话", "公园怎么逛更好玩"];
@@ -31,12 +39,22 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
   const listRef = useRef<HTMLDivElement>(null);
   // Reply source of the latest buddy message (for the header indicator)
   const [lastMode, setLastMode] = useState<ReplyMode | null>(null);
+  // Local LLM state (WebGPU in-browser model)
+  const [localId, setLocalId] = useState<string | null>(() => getLocalModelId());
+  const [localStatus, setLocalStatus] = useState<string>("");
+  const [localPct, setLocalPct] = useState<number>(-1);
+  const [readyTick, setReadyTick] = useState(0);
+
+  const localReady = isLocalReady();
+  void readyTick; // re-render hook after download finishes
 
   const modeLabel = loadAIConfig()
     ? "专属 AI 模式（自定义接口）"
-    : lastMode === "local"
-      ? "离线伙伴模式（云端 AI 暂不可用）"
-      : "云端 AI 模式 · 无需密钥";
+    : localReady
+      ? "本地 AI 模式 · 免费无限"
+      : lastMode === "local"
+        ? "离线伙伴模式（云端 AI 暂不可用）"
+        : "云端 AI 模式 · 无需密钥";
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
@@ -54,12 +72,18 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
       const { text: reply, mode } = await getBuddyReply(next);
       researchLog("ai_chat_message", { mode, length: trimmed.length });
       setLastMode(mode);
-      // Transparency: if we fell back to the offline engine (cloud rate-limited)
-      const finalText =
-        mode === "local" && !loadAIConfig()
-          ? `${reply}\n\n（云端 AI 这会儿限流了，先由离线伙伴回复；等几十秒再发，AI 会回来）`
-          : reply;
-      setMessages((prev) => [...prev, { role: "buddy", text: finalText, ts: Date.now() }]);
+      setMessages((prev) => [...prev, { role: "buddy", text: reply, ts: Date.now() }]);
+      // Transparency: tell the user when the offline companion took over
+      if (mode === "local" && !loadAIConfig()) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "note",
+            text: "🌿 云端 AI 这会儿限流了，先由离线伙伴回复。等几十秒再发 AI 会回来；想不限流可在设置里下载本地 AI 或填自己的 Key",
+            ts: Date.now(),
+          },
+        ]);
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -127,6 +151,98 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
                 className="w-32 rounded-xl border border-sage-200 bg-white px-3 py-1.5 text-xs text-sage-700 focus:outline-none focus:border-sage-400"
               />
             </div>
+
+            {/* Local in-browser model (free, unlimited, no key) */}
+            <div className="rounded-xl border border-honey-300/70 bg-honey-200/30 p-2.5 space-y-2">
+              <div className="flex items-center gap-1.5">
+                <Cpu className="w-3.5 h-3.5 text-sage-600" />
+                <p className="text-[11px] font-medium text-sage-700">
+                  本地 AI 模型（免费 · 下载后无限对话）
+                </p>
+              </div>
+              {!hasWebGPU() ? (
+                <p className="text-[10px] text-sage-400">
+                  此浏览器不支持 WebGPU，无法使用本地模型（建议电脑版 Chrome / Edge）
+                </p>
+              ) : localReady ? (
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] text-sage-600">
+                    ✅ 已就绪（{LOCAL_MODELS.find((m) => m.id === localId)?.label ?? localId}），
+                    聊天将优先使用本地 AI
+                  </p>
+                  <button
+                    onClick={async () => {
+                      await removeLocalModel();
+                      setLocalId(null);
+                      setLocalPct(-1);
+                      setLocalStatus("");
+                      setReadyTick((t) => t + 1);
+                      setMessages((prev) => [
+                        ...prev,
+                        { role: "note", text: "本地 AI 已删除，回到云端模式 🌿", ts: Date.now() },
+                      ]);
+                    }}
+                    className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-full bg-white border border-sage-200 text-sage-500"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    删除
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {localPct >= 0 && (
+                    <div className="h-1.5 rounded-full bg-white overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-sage-400 transition-all"
+                        style={{ width: `${localPct}%` }}
+                      />
+                    </div>
+                  )}
+                  {localStatus && (
+                    <p className="text-[10px] text-sage-400 truncate">{localStatus}</p>
+                  )}
+                  <div className="flex gap-2">
+                    {LOCAL_MODELS.map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={async () => {
+                          setLocalStatus("准备下载…");
+                          setLocalPct(0);
+                          try {
+                            await ensureEngine(m.id, (text, pct) => {
+                              setLocalStatus(text);
+                              setLocalPct(pct);
+                            });
+                            setLocalId(m.id);
+                            setLocalPct(-1);
+                            setLocalStatus("");
+                            setReadyTick((t) => t + 1);
+                            setMessages((prev) => [
+                              ...prev,
+                              {
+                                role: "note",
+                                text: "🎉 本地 AI 下载完成！以后聊天免费无限，断网也能用",
+                                ts: Date.now(),
+                              },
+                            ]);
+                          } catch {
+                            setLocalStatus("下载失败，请检查网络后重试");
+                            setLocalPct(-1);
+                          }
+                        }}
+                        disabled={localPct >= 0}
+                        className="flex-1 text-[10px] px-2 py-1.5 rounded-full bg-white border border-honey-400/70 text-sage-700 shadow-card disabled:opacity-50"
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-sage-400">
+                    模型下载一次后保存在本机，聊天不再依赖网络，也不会限流
+                  </p>
+                </div>
+              )}
+            </div>
             <div className="flex gap-2">
               <button
                 onClick={() => {
@@ -159,22 +275,28 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
 
         {/* Messages */}
         <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5">
-          {messages.map((m, i) => (
-            <div
-              key={i}
-              className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              <div
-                className={`max-w-[80%] px-3 py-2 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
-                  m.role === "user"
-                    ? "bg-sage-500 text-white rounded-br-md"
-                    : "bg-white text-sage-700 shadow-card rounded-bl-md"
-                }`}
-              >
+          {messages.map((m, i) =>
+            m.role === "note" ? (
+              <p key={i} className="text-center text-[10px] text-sage-400 px-6">
                 {m.text}
+              </p>
+            ) : (
+              <div
+                key={i}
+                className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+              >
+                <div
+                  className={`max-w-[80%] px-3 py-2 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
+                    m.role === "user"
+                      ? "bg-sage-500 text-white rounded-br-md"
+                      : "bg-white text-sage-700 shadow-card rounded-bl-md"
+                  }`}
+                >
+                  {m.text}
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          )}
           {sending && (
             <div className="flex justify-start">
               <div className="bg-white shadow-card rounded-2xl rounded-bl-md px-3 py-2 text-xs text-sage-400">

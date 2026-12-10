@@ -6,13 +6,15 @@
 // 2. Free cloud AI: Pollinations text API (no key required), default mode.
 // 3. Offline fallback: local keyword-based warm companion engine, used only
 //    when the network/AI is unavailable.
-export type ReplyMode = "custom" | "cloud" | "local";
+export type ReplyMode = "custom" | "webllm" | "cloud" | "local";
 
 export interface ChatMessage {
-  role: "user" | "buddy";
+  role: "user" | "buddy" | "note";
   text: string;
   ts: number;
 }
+
+export { SYSTEM_PROMPT };
 
 export interface AIConfig {
   apiKey: string;
@@ -52,6 +54,8 @@ export function saveAIConfig(config: AIConfig | null): void {
     // ignore
   }
 }
+
+import { isLocalReady, localReply } from "./localLLM";
 
 const SYSTEM_PROMPT = `你是 ParkBuddy，一个温柔的自然小伙伴，住在公园里。
 你的任务：1) 回答用户关于自然、植物、公园的问题（简短、真实、不说教）；2) 提供轻松的情绪价值——倾听、共情、温和鼓励，绝不说教、不施压、不提打卡或任务要求。
@@ -149,8 +153,7 @@ const RULES: Rule[] = [
 /** Reflective follow-up used when no rule matched: quote the user's words so
  *  the reply feels like it's actually about what they said, not a random line. */
 function reflectiveReply(text: string): string {
-  const short =
-    text.length > 16 ? `${text.slice(0, 16)}…` : text;
+  const short = text.length > 16 ? `${text.slice(0, 16)}…` : text;
   const openers = [
     `你说的「${short}」，我记在心里了 🌿`,
     `原来是这样呀，关于「${short}」…`,
@@ -164,8 +167,53 @@ function reflectiveReply(text: string): string {
   return `${openers[Math.floor(Math.random() * openers.length)]}${followUps[Math.floor(Math.random() * followUps.length)]}`;
 }
 
-function offlineReply(text: string): string {
+/** Snippet of the buddy's latest message, used to keep follow-up replies on topic */
+function lastBuddySnippet(history: ChatMessage[]): string {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const m = history[i];
+    if (m.role === "buddy") {
+      const t = m.text.split("\n")[0].replace(/…$/, "");
+      return t.length > 14 ? `${t.slice(0, 14)}…` : t;
+    }
+  }
+  return "";
+}
+
+/** Short conversational follow-ups ("真的吗"/"为什么"…) — the offline engine
+ *  answers them by referring back to the buddy's previous message, so the
+ *  chat still feels continuous when the cloud AI is rate-limited. */
+const FOLLOW_UP_RULES: { keywords: string[]; build: (topic: string) => string }[] = [
+  {
+    keywords: ["真的吗", "真的假的", "是真的吗", "不会吧", "我不信", "假的吧", "真的？", "确定吗"],
+    build: (topic) =>
+      `是真的哦 🌿 刚才跟你说的${topic ? `「${topic}」` : "那些自然小事"}都是真的。想再听一个吗？我还有好多小秘密没讲完呢 ✨`,
+  },
+  {
+    keywords: ["为什么", "怎么会的", "怎么回事", "咋回事"],
+    build: () =>
+      "这个问题问得好 🍃 自然里每个小现象背后都藏着一段小故事。你最好奇哪一部分？我们可以一起去公园观察找答案 🌱",
+  },
+  {
+    keywords: ["然后呢", "后来呢", "还有呢", "继续", "再说说"],
+    build: () =>
+      "然后呀，故事还长着呢 🌿 要不要再听一个相关的？或者你说说你在公园看到的东西，我来帮你看看它有什么特别之处 ✨",
+  },
+  {
+    keywords: ["哦哦", "原来如此", "学到了", "长知识", "涨知识", "好厉害", "好棒", "666", "哈哈", "哈哈哈", "嗯嗯", "好的"],
+    build: (topic) =>
+      `能让你发出「哦～」的一声，我也很开心 😄 有机会的话，去${topic ? `看看${topic}里提到的那些` : "公园里看看"}真实的样子，会更惊讶的 🍃`,
+  },
+];
+
+function offlineReply(text: string, history: ChatMessage[] = []): string {
   const t = text.toLowerCase();
+  // Follow-ups first: short reactive messages should continue the conversation
+  const topic = lastBuddySnippet(history);
+  for (const rule of FOLLOW_UP_RULES) {
+    if (rule.keywords.some((k) => t.includes(k))) {
+      return rule.build(topic);
+    }
+  }
   for (const rule of RULES) {
     if (rule.keywords.some((k) => t.includes(k))) {
       return rule.replies[Math.floor(Math.random() * rule.replies.length)];
@@ -187,14 +235,17 @@ export function buddyGreeting(): string {
   return "晚上好 🌙 傍晚的公园很安静，想聊聊今天的事吗？";
 }
 
-/** Build the message array sent to AI endpoints */
+/** Build the message array sent to AI endpoints (notes are UI-only) */
 function buildAiMessages(history: ChatMessage[]) {
   return [
     { role: "system", content: SYSTEM_PROMPT },
-    ...history.slice(-12).map((m) => ({
-      role: m.role === "buddy" ? ("assistant" as const) : ("user" as const),
-      content: m.text,
-    })),
+    ...history
+      .filter((m) => m.role !== "note")
+      .slice(-12)
+      .map((m) => ({
+        role: m.role === "buddy" ? ("assistant" as const) : ("user" as const),
+        content: m.text,
+      })),
   ];
 }
 
@@ -207,6 +258,7 @@ async function cloudReply(history: ChatMessage[]): Promise<string> {
   const timer = window.setTimeout(() => controller.abort(), 30000);
   try {
     const prompt = history
+      .filter((m) => m.role !== "note")
       .slice(-8)
       .map((m) => (m.role === "user" ? `用户: ${m.text}` : `ParkBuddy: ${m.text}`))
       .join("\n");
@@ -264,17 +316,25 @@ export async function getBuddyReply(
     try {
       return { text: await customReply(config, history), mode: "custom" };
     } catch {
-      // fall through to cloud AI
+      // fall through
     }
   }
-  // 2) Free cloud AI (default, no key)
+  // 2) Local in-browser model (downloaded once, unlimited, no key)
+  if (isLocalReady()) {
+    try {
+      return { text: await localReply(history), mode: "webllm" };
+    } catch {
+      // fall through
+    }
+  }
+  // 3) Free cloud AI (rate-limited ~1 reply / 45s)
   try {
     return { text: await cloudReply(history), mode: "cloud" };
   } catch {
     // fall through to offline companion
   }
-  // 3) Offline warm companion — never break the chat
+  // 4) Offline warm companion — never break the chat
   await new Promise((r) => setTimeout(r, 400 + Math.random() * 300));
-  const last = history[history.length - 1];
-  return { text: offlineReply(last?.text ?? ""), mode: "local" };
+  const last = [...history].reverse().find((m) => m.role === "user");
+  return { text: offlineReply(last?.text ?? "", history), mode: "local" };
 }
