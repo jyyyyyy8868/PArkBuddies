@@ -37,16 +37,8 @@ export default function ParkDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parkId, userLocation?.lng, userLocation?.lat]);
 
-  // If no location yet, try to auto-request it
-  const requestLocation = useAppStore((s) => s.requestLocation);
-  const locationRequested = useAppStore((s) => s.locationRequested);
-
-  useEffect(() => {
-    if (parkId && !locationRequested) {
-      requestLocation();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parkId]);
+  // NOTE: 不在此页面自动请求定位——仅浏览公园页面不应触发围栏自动计时。
+  // 用户可从首页/探索页主动点击「自动定位检测」来开启定位。
 
   if (!park) {
     return (
