@@ -301,7 +301,7 @@ export default function Garden() {
           {confirmUnlock ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-sage-500">
-                演示功能：跳过探索直接解锁全部伙伴和装扮？
+                演示功能：跳过探索直接解锁全部伙伴、植物图鉴和装扮？
               </span>
               <button onClick={handleUnlockAll} className="btn-primary !py-1.5 !px-3 text-xs">
                 确认解锁

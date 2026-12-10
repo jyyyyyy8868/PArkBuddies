@@ -506,11 +506,34 @@ export const useAppStore = create<AppState>((set, get) => ({
     const newGardenItems = [...state.gardenItems];
     const newCharacters = [...state.characters];
     const newFoodInv = { ...state.foodInventory };
+    const newDiscoveries = [...state.discoveries];
     let added = 0;
 
     for (const park of state.parks) {
-      // Unlock every plant item (food/clothing/decoration source)
+      // Unlock every plant: discovery entry (collection) + garden item (food/clothing/decoration source)
       for (const plant of park.plants) {
+        const hasDiscovery = newDiscoveries.some(
+          (d) => d.parkId === park.id && d.plantId === plant.id
+        );
+        if (!hasDiscovery) {
+          newDiscoveries.push({
+            id: `disc-all-${now}-${Math.random().toString(36).slice(2, 8)}`,
+            userId: state.user.id,
+            parkId: park.id,
+            plantId: plant.id,
+            verificationResult: {
+              status: "success",
+              candidates: [],
+              confidence: 1,
+              isDemo: true,
+              inParkRange: true,
+            },
+            photoBlobId: undefined,
+            discoveredAt: now,
+            isDemo: true,
+          });
+          added += 1;
+        }
         const exists = newGardenItems.some(
           (g) => g.sourceType === "plant" && g.sourceId === plant.id
         );
@@ -556,10 +579,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       gardenItems: newGardenItems,
       characters: newCharacters,
       foodInventory: newFoodInv,
+      discoveries: newDiscoveries,
     });
     saveState({
       user: state.user,
-      discoveries: state.discoveries,
+      discoveries: newDiscoveries,
       gardenItems: newGardenItems,
       characters: newCharacters,
       foodInventory: newFoodInv,
