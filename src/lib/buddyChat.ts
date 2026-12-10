@@ -255,7 +255,7 @@ function buildAiMessages(history: ChatMessage[]) {
  *  rate-limited (~1 reply / 45s per IP). */
 async function cloudReply(history: ChatMessage[]): Promise<string> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 30000);
+  const timer = window.setTimeout(() => controller.abort(), 45000);
   try {
     const prompt = history
       .filter((m) => m.role !== "note")

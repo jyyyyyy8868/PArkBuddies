@@ -44,6 +44,11 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
   const [localStatus, setLocalStatus] = useState<string>("");
   const [localPct, setLocalPct] = useState<number>(-1);
   const [readyTick, setReadyTick] = useState(0);
+  const [showLocalBanner, setShowLocalBanner] = useState(true);
+  // Mirror of messages + timestamps used by the delayed cloud retry
+  const messagesRef = useRef<ChatMessage[]>(messages);
+  const lastSentTsRef = useRef<number>(Date.now());
+  const retryTimer = useRef<number | null>(null);
 
   const localReady = isLocalReady();
   void readyTick; // re-render hook after download finishes
@@ -53,12 +58,45 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
     : localReady
       ? "本地 AI 模式 · 免费无限"
       : lastMode === "local"
-        ? "离线伙伴模式（云端 AI 暂不可用）"
+        ? "离线伙伴模式（云端 AI 限流中）"
         : "云端 AI 模式 · 无需密钥";
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, sending]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    return () => {
+      if (retryTimer.current) window.clearTimeout(retryTimer.current);
+    };
+  }, []);
+
+  /** Download (or reuse) the local model; shared by banner and settings panel */
+  async function downloadLocal(modelId: string) {
+    setLocalStatus("准备下载…");
+    setLocalPct(0);
+    try {
+      await ensureEngine(modelId, (text, pct) => {
+        setLocalStatus(text);
+        setLocalPct(pct);
+      });
+      setLocalId(modelId);
+      setLocalPct(-1);
+      setLocalStatus("");
+      setReadyTick((t) => t + 1);
+      setMessages((prev) => [
+        ...prev,
+        { role: "note", text: "🎉 本地 AI 下载完成！以后聊天免费无限，断网也能用", ts: Date.now() },
+      ]);
+    } catch {
+      setLocalStatus("下载失败，请检查网络后重试");
+      setLocalPct(-1);
+    }
+  }
 
   async function handleSend(text: string) {
     const trimmed = text.trim();
@@ -68,6 +106,7 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
     setMessages(next);
     setInput("");
     setSending(true);
+    lastSentTsRef.current = userMsg.ts;
     try {
       const { text: reply, mode } = await getBuddyReply(next);
       researchLog("ai_chat_message", { mode, length: trimmed.length });
@@ -79,10 +118,31 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
           ...prev,
           {
             role: "note",
-            text: "🌿 云端 AI 这会儿限流了，先由离线伙伴回复。等几十秒再发 AI 会回来；想不限流可在设置里下载本地 AI 或填自己的 Key",
+            text: "🌿 云端 AI 这会儿限流了，先由离线伙伴回复。AI 恢复后会自动把想说的话补发过来；下载本地 AI 可不限流",
             ts: Date.now(),
           },
         ]);
+        // Silent background retry: when the cloud rate-limit window resets,
+        // deliver the real AI reply as a follow-up message.
+        if (retryTimer.current) window.clearTimeout(retryTimer.current);
+        if (!isLocalReady()) {
+          const sentTs = userMsg.ts;
+          retryTimer.current = window.setTimeout(async () => {
+            try {
+              const late = await getBuddyReply(messagesRef.current);
+              if (late.mode !== "local" && lastSentTsRef.current === sentTs) {
+                setMessages((prev) => [
+                  ...prev,
+                  { role: "note", text: "✨ 云端 AI 缓过来了，这是它想说的：", ts: Date.now() },
+                  { role: "buddy", text: late.text, ts: Date.now() },
+                ]);
+                setLastMode("cloud");
+              }
+            } catch {
+              // give up silently
+            }
+          }, 47000);
+        }
       }
     } catch {
       setMessages((prev) => [
@@ -205,31 +265,7 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
                     {LOCAL_MODELS.map((m) => (
                       <button
                         key={m.id}
-                        onClick={async () => {
-                          setLocalStatus("准备下载…");
-                          setLocalPct(0);
-                          try {
-                            await ensureEngine(m.id, (text, pct) => {
-                              setLocalStatus(text);
-                              setLocalPct(pct);
-                            });
-                            setLocalId(m.id);
-                            setLocalPct(-1);
-                            setLocalStatus("");
-                            setReadyTick((t) => t + 1);
-                            setMessages((prev) => [
-                              ...prev,
-                              {
-                                role: "note",
-                                text: "🎉 本地 AI 下载完成！以后聊天免费无限，断网也能用",
-                                ts: Date.now(),
-                              },
-                            ]);
-                          } catch {
-                            setLocalStatus("下载失败，请检查网络后重试");
-                            setLocalPct(-1);
-                          }
-                        }}
+                        onClick={() => downloadLocal(m.id)}
                         disabled={localPct >= 0}
                         className="flex-1 text-[10px] px-2 py-1.5 rounded-full bg-white border border-honey-400/70 text-sage-700 shadow-card disabled:opacity-50"
                       >
@@ -270,6 +306,36 @@ export default function BuddyChat({ onClose }: { onClose: () => void }) {
                 收起
               </button>
             </div>
+          </div>
+        )}
+
+        {/* One-tap local AI banner (hidden once downloaded or dismissed) */}
+        {showLocalBanner && !showSettings && !localReady && hasWebGPU() && (
+          <div className="mx-4 mt-2 rounded-xl border border-honey-300/70 bg-honey-200/40 px-3 py-2 flex items-center gap-2">
+            {localPct >= 0 ? (
+              <p className="text-[10px] text-sage-600 flex-1 truncate">
+                正在下载本地 AI… {localPct}% {localStatus}
+              </p>
+            ) : (
+              <p className="text-[10px] text-sage-600 flex-1">
+                🌿 想不限流？下载本地 AI（约500MB，一次即可，之后免费无限畅聊）
+              </p>
+            )}
+            {localPct < 0 && (
+              <button
+                onClick={() => downloadLocal(LOCAL_MODELS[0].id)}
+                className="text-[10px] px-2.5 py-1 rounded-full bg-sage-500 text-white flex-shrink-0"
+              >
+                一键下载
+              </button>
+            )}
+            <button
+              onClick={() => setShowLocalBanner(false)}
+              aria-label="关闭提示"
+              className="text-sage-400 flex-shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 
