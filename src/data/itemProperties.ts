@@ -243,9 +243,9 @@ export function rarityToItemType(rarity: Rarity): "food" | "clothing" | "decorat
 
 /** Rarity label */
 export function rarityLabel(rarity: Rarity): string {
-  if (rarity === "common") return "Food";
-  if (rarity === "rare") return "Clothing";
-  return "Decor";
+  if (rarity === "common") return "食物";
+  if (rarity === "rare") return "服饰";
+  return "装饰";
 }
 
 /** Rarity color */

@@ -34,23 +34,23 @@ function getHungerEmoji(hunger: number): string {
 }
 
 function getHungerLabel(hunger: number): string {
-  if (hunger >= 80) return "Full";
-  if (hunger >= 50) return "Okay";
-  if (hunger >= 30) return "A bit hungry";
-  if (hunger >= 10) return "Very hungry";
-  return "Starving!";
+  if (hunger >= 80) return "吃得很饱";
+  if (hunger >= 50) return "状态不错";
+  if (hunger >= 30) return "有点饿了";
+  if (hunger >= 10) return "很饿了";
+  return "饿扁了！";
 }
 
 const clothingSlotLabel: Record<string, string> = {
-  headwear: "Headwear",
-  outfit: "Clothing",
-  accessory: "Accessory",
+  headwear: "头饰",
+  outfit: "衣服",
+  accessory: "配饰",
 };
 
 const decorationSlotLabel: Record<string, string> = {
-  furniture: "Furniture",
-  plant: "Plant",
-  scenery: "Scenery",
+  furniture: "家具",
+  plant: "绿植",
+  scenery: "布景",
 };
 
 /** Character home scene: layered overlay (background + decor + character + clothing) */
@@ -201,19 +201,19 @@ export default function Garden() {
     return (
       <div className="animate-fade-in px-4 pt-4">
         <header className="mb-6">
-          <h1 className="font-display text-3xl text-sage-800">My Buddies</h1>
-          <p className="text-sm text-sage-500 mt-1">Decorate & Nurture your park buddies</p>
+          <h1 className="font-display text-3xl text-sage-800">伙伴小屋</h1>
+          <p className="text-sm text-sage-500 mt-1">装扮你的 ParkBuddy，喂喂它、给它穿衣服、布置小家</p>
         </header>
         <div className="card flex flex-col items-center text-center py-12">
           <div className="w-24 h-24 rounded-full bg-sage-100 flex items-center justify-center mb-4 animate-sway">
             <Sprout className="w-10 h-10 text-sage-400" />
           </div>
-          <p className="text-sage-600 mb-1">No buddies yet</p>
+          <p className="text-sage-600 mb-1">还没有伙伴</p>
           <p className="text-sm text-sage-400 mb-6">
-            Explore parks, discover plants or enter a park to unlock buddies!
+            去公园探索、发现植物，或者开始一次公园访问，就能解锁你的自然伙伴！
           </p>
           <button onClick={() => navigate("/explore")} className="btn-primary">
-            Explore
+            去探索
           </button>
         </div>
       </div>
@@ -223,9 +223,9 @@ export default function Garden() {
   return (
     <div className="animate-fade-in px-4 pt-4">
       <header className="mb-4">
-        <h1 className="font-display text-3xl text-sage-800">My Buddies</h1>
+        <h1 className="font-display text-3xl text-sage-800">伙伴小屋</h1>
         <p className="text-sm text-sage-500 mt-1">
-          Feed, dress, and decorate your buddy's home to nurture your buddy
+          喂食、换装、布置小家，陪伴你的 ParkBuddy 长大
         </p>
       </header>
 
@@ -245,25 +245,25 @@ export default function Garden() {
                 <p className="text-2xl font-display text-sage-700">
                   {unlockedBuddyParks.length}
                 </p>
-                <p className="text-xs text-sage-400">Buddies</p>
+                <p className="text-xs text-sage-400">伙伴</p>
               </div>
               <div>
                 <p className="text-2xl font-display text-sage-700">
                   {allItems.length}
                 </p>
-                <p className="text-xs text-sage-400">Items</p>
+                <p className="text-xs text-sage-400">装扮物品</p>
               </div>
               <div>
                 <p className="text-2xl font-display text-sage-700">
                   {Object.values(foodInventory).reduce((a, b) => a + b, 0)}
                 </p>
-                <p className="text-xs text-sage-400">Food</p>
+                <p className="text-xs text-sage-400">食物</p>
               </div>
             </div>
           </div>
 
           {/* Buddy list */}
-          <h2 className="font-serif text-lg text-sage-700 mb-3">Choose a Buddy</h2>
+          <h2 className="font-serif text-lg text-sage-700 mb-3">选择伙伴</h2>
           <div className="space-y-3">
             {unlockedBuddyParks.map((parkId) => {
               const park = parks.find((p) => p.id === parkId);
@@ -344,7 +344,7 @@ export default function Garden() {
                           {park.buddy.name}
                         </p>
                         <p className="text-xs text-sage-400">
-                          {park.name} · Explore the park to unlock
+                          {park.name} · 去探索公园解锁
                         </p>
                       </div>
                     </div>
@@ -364,7 +364,7 @@ export default function Garden() {
             className="btn-ghost text-sm text-sage-500 mb-3"
           >
             <ChevronRight className="w-4 h-4 rotate-180" />
-            Back to buddies
+            返回伙伴列表
           </button>
 
           {/* Character home scene */}
@@ -423,7 +423,7 @@ export default function Garden() {
               </div>
               {displayHunger < 20 && (
                 <p className="text-xs text-red-400 mt-1 text-center animate-pulse">
-                  {selectedPark.buddy.name} is starving! Feed it some food!
+                  {selectedPark.buddy.name}饿扁了！快喂点吃的吧！
                 </p>
               )}
             </div>
@@ -485,7 +485,7 @@ export default function Garden() {
               <div>
                 {foodItems.length === 0 ? (
                   <p className="text-xs text-sage-400 text-center py-6">
-                    No food items yet! Discover common plants in parks to get food items
+                    还没有食物！去公园发现常见植物就能获得食物
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -537,7 +537,7 @@ export default function Garden() {
                   </div>
                 )}
                 <p className="text-xs text-sage-300 mt-2 text-center">
-                  Discover common plants to get food items. Feed your buddy when it's hungry
+                  发现常见植物可获得食物，伙伴饿了就喂它
                 </p>
               </div>
             )}
@@ -547,7 +547,7 @@ export default function Garden() {
               <div>
                 {clothingItems.length === 0 ? (
                   <p className="text-xs text-sage-400 text-center py-6">
-                    No clothing items yet! Discover rare plants in parks to get clothing items
+                    还没有服饰！去公园发现稀有植物就能获得服饰装扮
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -606,7 +606,7 @@ export default function Garden() {
                   </div>
                 )}
                 <p className="text-xs text-sage-300 mt-2 text-center">
-                  Tap clothing to dress/undress your buddy
+                  点击服饰给伙伴穿上/脱下
                 </p>
               </div>
             )}
@@ -616,7 +616,7 @@ export default function Garden() {
               <div>
                 {decorationItems.length === 0 ? (
                   <p className="text-xs text-sage-400 text-center py-6">
-                    No decor items yet! Discover epic plants in parks to get home decor items
+                    还没有装饰！去公园发现史诗植物就能获得小屋装饰
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -675,7 +675,7 @@ export default function Garden() {
                   </div>
                 )}
                 <p className="text-xs text-sage-300 mt-2 text-center">
-                  Tap decor to place/remove in your buddy's home
+                  点击装饰放进/移出伙伴的小家
                 </p>
               </div>
             )}
@@ -742,7 +742,7 @@ export default function Garden() {
             onClick={() => navigate("/explore")}
             className="btn-secondary w-full"
           >
-            Explore more parks
+            去更多公园解锁伙伴
           </button>
         </div>
       )}

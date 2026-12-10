@@ -581,13 +581,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     const state = get();
     const char = state.characters.find((c) => c.parkId === parkId);
     if (!char) {
-      return { success: false, hungerDelta: 0, message: "Character not yet unlocked", remainingFood: 0 };
+      return { success: false, hungerDelta: 0, message: "伙伴还没解锁", remainingFood: 0 };
     }
 
     // Check food inventory
     const stock = state.foodInventory[foodItemId] ?? 0;
     if (stock <= 0) {
-      return { success: false, hungerDelta: 0, message: "No more of this food", remainingFood: 0 };
+      return { success: false, hungerDelta: 0, message: "这种食物已经没有了", remainingFood: 0 };
     }
 
     // Get food properties
@@ -626,10 +626,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       foodInventory: newFoodInv,
     });
 
-    const foodName = plant?.name ?? "Food";
+    const foodName = plant?.name ?? "食物";
     const msg = newHunger >= 100
-      ? `${foodName} is full! Fullness is maxed out!`
-      : `${foodName} is delicious! Fullness +${satiety}`;
+      ? `${foodName}吃饱啦！饱食度已经满啦！`
+      : `${foodName}真好吃！饱食度 +${satiety}`;
 
     return {
       success: true,
