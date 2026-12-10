@@ -203,7 +203,7 @@ function TipRecordCard({ record }: { record: TipRecord }) {
 
   return (
     <div className="w-24 flex-shrink-0 card !p-2">
-      {record.kind === "photo" ? (
+      {record.photoBlobId ? (
         <div className="w-20 h-20 rounded-xl overflow-hidden bg-cream-200 mb-1 mx-auto">
           {url ? (
             <img src={url} alt="自然发现" className="w-full h-full object-cover" />
@@ -392,8 +392,13 @@ export default function Home() {
     setSurprise({ total, bonus, line });
   };
 
-  const handleCompleteTip = () => finishTip("notice", {});
-  const handleSubmitWalk = () => finishTip("walk", { steps: stepCounter.steps });
+  const handleCompleteTip = () =>
+    finishTip("notice", { photoBlobId: photoBlobId ?? undefined });
+  const handleSubmitWalk = () =>
+    finishTip("walk", {
+      steps: stepCounter.steps,
+      photoBlobId: photoBlobId ?? undefined,
+    });
   const handleSubmitPhoto = () => {
     if (photoBlobId) finishTip("photo", { photoBlobId });
   };
@@ -611,37 +616,44 @@ export default function Home() {
               </div>
             )}
 
-            {/* Photo task: camera capture */}
-            {tipKind === "photo" && (
-              <div className="mt-3">
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handlePhotoPick(file);
-                    e.target.value = "";
-                  }}
+            {/* Photo capture — required for photo tasks, optional for all others */}
+            <div className="mt-3">
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handlePhotoPick(file);
+                  e.target.value = "";
+                }}
+              />
+              {photoURL && (
+                <img
+                  src={photoURL}
+                  alt="自然发现"
+                  className="w-28 h-28 rounded-2xl object-cover mx-auto mt-1 shadow-card"
                 />
-                {photoURL && (
-                  <img
-                    src={photoURL}
-                    alt="自然发现"
-                    className="w-28 h-28 rounded-2xl object-cover mx-auto mt-1 shadow-card"
-                  />
-                )}
-                <button
-                  onClick={() => photoInputRef.current?.click()}
-                  className="btn-secondary !py-2 text-xs w-full mt-3"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  {photoURL ? "重拍一张" : "拍一张照片"}
-                </button>
-              </div>
-            )}
+              )}
+              <button
+                onClick={() => photoInputRef.current?.click()}
+                className="btn-secondary !py-2 text-xs w-full mt-3"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                {photoURL
+                  ? "重拍一张"
+                  : tipKind === "photo"
+                    ? "拍一张照片"
+                    : "📷 拍张照片收进收藏（可选）"}
+              </button>
+              {tipKind !== "photo" && !photoURL && (
+                <p className="text-[10px] text-sage-400 text-center mt-1.5">
+                  想留住这一刻就拍一张，不想拍直接提交也可以
+                </p>
+              )}
+            </div>
 
             {/* Submit / fallback buttons */}
             {tipKind === "walk" ? (

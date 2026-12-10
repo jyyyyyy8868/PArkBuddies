@@ -54,14 +54,16 @@ function TipRecordTile({ record }: { record: TipRecord }) {
   return (
     <div className="card !p-2 flex flex-col items-center">
       <div className="w-full aspect-square rounded-xl overflow-hidden bg-cream-200/60 flex items-center justify-center mb-1">
-        {record.kind === "photo" && record.photoBlobId ? (
+        {record.photoBlobId ? (
           <TipPhotoThumb blobId={record.photoBlobId} />
         ) : (
           <span className="text-3xl">{record.kind === "walk" ? "🚶" : (tip?.icon ?? "🌿")}</span>
         )}
       </div>
       <p className="text-[11px] text-sage-700 truncate w-full text-center font-medium">
-        {record.kind === "walk" ? `${record.steps ?? 0} 步` : kindLabel}
+        {record.kind === "walk" && !record.photoBlobId
+          ? `${record.steps ?? 0} 步`
+          : kindLabel}
       </p>
       <p className="text-[10px] text-sage-400 truncate w-full text-center">
         {tip?.icon} {dateStr}
